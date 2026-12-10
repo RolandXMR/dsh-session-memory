@@ -1,0 +1,39 @@
+{
+  "name": "dsh-session-memory",
+  "version": "1.0.0",
+  "description": "Memory notes for DeepSeek Harness agents: session notes that belong to one conversation and global notes every session sees, kept as Markdown files under ~/.dsh-session-memory. Four tools (write_memory, edit_memory, read_memory, delete_memory), a skill that says what to remember and where, a compact memory index in the agent's context, and a Memory side card to read, edit, and audit memory.",
+  "license": "MIT",
+  "author": "RolandXMR",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RolandXMR/dsh-session-memory.git"
+  },
+  "keywords": ["dsh", "deepseek-harness", "dsh-plugin", "dsh-better-sidebar", "memory", "notes"],
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": ["index.js", "client.js", "lib", "skills", "cordis.patch.yml", "locale/*.json", "docs", "icon.svg", "README.md", "LICENSE"],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": ["@deepseek-ai/dsh-client-locale", "@deepseek-ai/dsh-client-ui-sidebar-right"]
+    }
+  },
+  "engines": {
+    "node": ">=22",
+    "dsh": ">=0.2.2-rc.5 <0.3.0"
+  },
+  "scripts": {
+    "check": "node --check index.js && node --check client.js && for f in lib/*.js; do node --check $f || exit 1; done && node test/smoke.mjs"
+  }
+}

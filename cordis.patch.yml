@@ -1,0 +1,24 @@
+# DSH bundle patch for dsh-session-memory.
+#
+# Row 1 mounts the Host plugin: the four memory tools, the memory index in
+# each session's context, and the routes behind the Memory side card.
+# Row 2 mounts a dedicated skill provider whose only root is this package's
+# bundled skills/ directory, resolved from the installed package identity.
+- insert:
+    - id: session-memory
+      name: 'dsh-session-memory'
+      config:
+        home: '~/.dsh-session-memory'
+        maxTitleChars: 120
+        maxContentChars: 4000
+        maxSessionNotes: 50
+        maxGlobalNotes: 100
+        promptChars: 3000
+        previewChars: 120
+        logReads: true
+    - id: session-memory-skill
+      name: '@deepseek-ai/dsh-skill-filesystem'
+      config:
+        providerName: session-memory
+        includeDefaultRoots: false
+        bundledSkillDir: !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-session-memory/package.json')), 'skills')

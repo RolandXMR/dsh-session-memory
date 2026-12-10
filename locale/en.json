@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Session memory",
+    "description": "Memory notes for agents in two scopes: session notes that belong to one conversation, and global notes every session sees, stored as Markdown files in ~/.dsh-session-memory. Adds write_memory, edit_memory, read_memory, and delete_memory, the session-memory skill, and a short memory index in each session's context. A Memory side card shows the notes, what happened to them in this conversation, and exactly what the agent receives.",
+    "detail": "docs/DETAIL.md"
+  }
+}

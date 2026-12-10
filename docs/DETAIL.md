@@ -1,0 +1,57 @@
+# Session memory
+
+Memory notes for DeepSeek Harness agents, in two scopes.
+
+| Scope | Id | Who sees it | Stored in |
+|---|---|---|---|
+| Session | `s3` | one conversation and its subagents | `~/.dsh-session-memory/sessions/<session-id>/` |
+| Global | `g12` | every session | `~/.dsh-session-memory/global/` |
+
+## Tools
+
+| Tool | Does |
+|---|---|
+| `write_memory` | Adds a note (`scope`, `title`, `content`, `tags`). Refuses a duplicate title and reports notes that look alike, so the agent merges instead of piling up restatements. |
+| `edit_memory` | Changes a note in place (`title`, `content`, `append`, `tags`) or moves it between scopes (`scope`). |
+| `read_memory` | Lists notes, searches them (`query`), or reads them in full (`id`, several allowed). |
+| `delete_memory` | Moves notes to the trash folder, where a person can still restore them. |
+
+The bundled **session-memory** skill tells the agent what is worth remembering, which scope to use, and how to keep notes true.
+
+## What the agent sees
+
+Each session gets a short memory index in its context: every note's id, title, tags, and the start of its body, at most 3,000 characters. It is a DSH prompt *context*, recorded in the conversation only when it changes or compaction removes it — an unchanged memory costs nothing on later turns, and a change never invalidates the cached system prompt. Long notes are read in full with `read_memory`.
+
+## The Memory side card
+
+![The Memory side card: notes, activity, and agent view](preview.png)
+
+A tab in Better Sidebar's side card (or DSH's own right sidebar):
+
+- **Notes** — this session's notes and the global notes as cards. Open one to read it in full, edit it, move it to the other scope, or delete it. **+** adds a note by hand.
+- **Activity** — everything that happened to memory in this conversation: who (agent or you) saved, edited, moved, deleted, or read which note, and when.
+- **Agent view** — the exact index the agent receives, its size against the budget, and where the files live.
+
+## Files
+
+One Markdown file per note, with its fields in a front-matter block:
+
+```markdown
+---
+id: "g4"
+title: "Answer in Chinese"
+tags: ["preference"]
+created: "2026-12-10T06:20:00.000Z"
+updated: "2026-12-10T06:20:00.000Z"
+createdBy: "agent"
+updatedBy: "agent"
+---
+
+The user wants replies in Chinese, with code and identifiers left in English.
+```
+
+Edit or add files with any editor; the card and the agent's index pick the change up. Writes are atomic, and ids are never reused.
+
+## Configuration
+
+`home`, `maxTitleChars` (120), `maxContentChars` (4000), `maxSessionNotes` (50), `maxGlobalNotes` (100), `promptChars` (3000; 0 turns the index off), `previewChars` (120), `logReads` (true). The `DSH_SESSION_MEMORY_HOME` environment variable overrides `home`.

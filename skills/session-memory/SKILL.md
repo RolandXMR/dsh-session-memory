@@ -1,0 +1,39 @@
+---
+name: session-memory
+description: Keep memory notes with the write_memory, edit_memory, read_memory, and delete_memory tools — session notes for this conversation, global notes for every session. Use when the user asks you to remember, note, forget, or recall something, when you learn a durable fact, decision, preference, or correction worth keeping, before long work that compaction may cut, or when a memory note in your context is wrong or outdated.
+---
+
+# Session memory
+
+Memory is a set of short notes. Each note has an id, a one-line title, a body, and optional tags. A list of the notes you can see — id, title, and the start of each body — is already in your context under "Memory notes"; you do not need to call `read_memory` to know what exists.
+
+| Scope | Id | Who sees it | Put here |
+|---|---|---|---|
+| session | `s3` | this conversation only, including its subagents | the task's goal and constraints, decisions made so far, paths and commands that work, dead ends to avoid, what is left to do |
+| global | `g12` | every session, now and later | the user's stable preferences, corrections they gave you, facts about their environment and projects that will still be true next week |
+
+When unsure, use **session**. Move a note to global later (`edit_memory` with `scope: "global"`) once it proves durable. Never store secrets, tokens, or passwords in either scope.
+
+## When to write
+
+- The user says "remember", "note this", "from now on", or corrects you. A correction or a preference that applies beyond this task goes to **global**.
+- You reach a decision, discover a non-obvious fact (a build command, a gotcha, where something lives), or rule out an approach — and losing it would cost time later. Write it to **session**: compaction can drop the conversation, but notes stay.
+- Before a long stretch of work, save the goal and the constraints the user gave you.
+
+Do not write what the code, the repository, or the conversation's next turn already makes obvious, and do not log progress step by step.
+
+## How to write a good note
+
+- One fact, decision, or preference per note. The title names it ("Tests run with `pnpm -w test`"), the body gives the detail and the reason, readable by a session that never saw this conversation.
+- Prefer absolute dates and paths over "today" or "this folder".
+- Before writing, look at the list in your context. If a note already covers the topic, **edit it** instead of adding a second one. `write_memory` refuses a duplicate title and reports notes that look alike: if the new note repeats one of them, merge them (`edit_memory` on one, `delete_memory` on the other).
+
+## Keep it true
+
+- When a note turns out wrong or stale, fix it with `edit_memory` right away, or delete it. A wrong note misleads every later turn.
+- `edit_memory` with `append` adds a paragraph; with `content` it replaces the body.
+- The list in your context shows only the start of long notes. Call `read_memory` with the id before you rely on details, and `read_memory` with `query` to search when the list says notes were left out.
+
+## The person can see and change memory
+
+The user sees every note in the Memory side card and can add, edit, move, or delete notes there. A note they changed shows "by user". Treat their version as the truth, and do not write back an older version you remember.
