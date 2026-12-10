@@ -76,8 +76,6 @@ window.__ModuleLoader__.load({
         'time.hour': '{count} h ago',
         'time.day': '{count} d ago',
         'activity.empty': 'Nothing has happened to memory in this conversation yet.',
-        'activity.reads': 'Show reads',
-        'activity.summary': '{writes} saved · {edits} edited · {moves} moved · {deletes} deleted · {reads} reads',
         'actor.agent': 'Agent',
         'actor.user': 'You',
         'op.write': 'saved',
@@ -85,15 +83,20 @@ window.__ModuleLoader__.load({
         'op.move': 'moved',
         'op.delete': 'deleted',
         'op.read': 'read',
+        'stat.write': 'Saved',
+        'stat.edit': 'Edited',
+        'stat.move': 'Moved',
+        'stat.delete': 'Deleted',
+        'stat.read': 'Reads',
+        'stat.show': 'Show lookups',
+        'stat.hide': 'Hide lookups',
+        'activity.notes': '{count} notes',
         'op.list': 'listed',
         'op.search': 'searched',
         'op.fields': '({fields})',
         'field.title': 'title',
         'field.content': 'text',
         'field.tags': 'tags',
-        'op.movedTo': '{from} → {id}, now {scope}',
-        'op.listed': '{scope} memory · {count} notes',
-        'op.searched': '“{query}” · {count} found',
         'scope.session': 'session',
         'scope.global': 'global',
         'scope.all': 'all',
@@ -153,8 +156,6 @@ window.__ModuleLoader__.load({
         'time.hour': '{count} 小时前',
         'time.day': '{count} 天前',
         'activity.empty': '本会话还没有任何记忆操作。',
-        'activity.reads': '显示读取',
-        'activity.summary': '保存 {writes} · 编辑 {edits} · 移动 {moves} · 删除 {deletes} · 读取 {reads}',
         'actor.agent': 'Agent',
         'actor.user': '你',
         'op.write': '保存了',
@@ -162,15 +163,20 @@ window.__ModuleLoader__.load({
         'op.move': '移动了',
         'op.delete': '删除了',
         'op.read': '读取了',
+        'stat.write': '保存',
+        'stat.edit': '编辑',
+        'stat.move': '移动',
+        'stat.delete': '删除',
+        'stat.read': '读取',
+        'stat.show': '显示读取',
+        'stat.hide': '隐藏读取',
+        'activity.notes': '{count} 条',
         'op.list': '列出了',
         'op.search': '搜索了',
         'op.fields': '（{fields}）',
         'field.title': '标题',
         'field.content': '内容',
         'field.tags': '标签',
-        'op.movedTo': '{from} → {id}，现为{scope}',
-        'op.listed': '{scope}记忆 · {count} 条',
-        'op.searched': '“{query}” · 找到 {count} 条',
         'scope.session': '会话',
         'scope.global': '全局',
         'scope.all': '全部',
@@ -574,32 +580,85 @@ window.__ModuleLoader__.load({
         h(Section, { scope: 'global', notes: filtered.global, total: data.global.length, capacity: data.limits.maxGlobalNotes, t, onReveal: () => onReveal('global') }, renderList('global')))
     }
 
-    function activityText(entry, t) {
-      if (entry.op === 'list') {
-        return entry.query
-          ? t('op.searched', { query: entry.query, count: entry.count ?? 0 })
-          : t('op.listed', { scope: t(`scope.${entry.scope ?? 'all'}`), count: entry.count ?? 0 })
+    /** Every lookup — reading by id, listing, searching — is one stat kind. */
+    const kindOf = entry => (entry.op === 'read' || entry.op === 'list' ? 'read' : entry.op)
+
+    /** A note id carries its scope: g is global, everything else is this session. */
+    const scopeOfId = id => (String(id ?? '').startsWith('g') ? 'global' : 'session')
+
+    const STAT_KINDS = ['write', 'edit', 'move', 'delete', 'read']
+
+    /** One count of the ledger: icon, number, word — the reads one also toggles. */
+    function StatChip({ kind, count, open, onToggle, t }) {
+      const interactive = onToggle !== undefined
+      const props = {
+        className: 'dsm-stat',
+        'data-kind': kind,
+        'data-dim': (interactive ? !open : count === 0) ? 'true' : undefined,
       }
-      if (entry.op === 'read') return (entry.ids ?? []).join(', ')
-      if (entry.op === 'move') return t('op.movedTo', { from: entry.from ?? '?', id: entry.id ?? '?', scope: t(`scope.${entry.scope ?? 'global'}`) })
-      return null
+      if (interactive) {
+        props.type = 'button'
+        props['aria-pressed'] = open ? 'true' : 'false'
+        props.title = t(open ? 'stat.hide' : 'stat.show')
+        props.onClick = () => onToggle(!open)
+      }
+      return h(interactive ? 'button' : 'span', props,
+        h(Icon, { size: 10, d: OP_ICON[kind] }),
+        h('span', { className: 'dsm-stat-count' }, String(count)),
+        h('span', { className: 'dsm-stat-label' }, t(`stat.${kind}`)))
+    }
+
+    /** A clicked note id, or a plain badge when the note is gone. */
+    function IdBadge({ id, live, onPick, dead }) {
+      const badge = h('span', { className: 'dsm-id', 'data-scope': scopeOfId(id), 'data-dead': dead || !live ? 'true' : undefined }, id)
+      if (!live || onPick === undefined) return badge
+      return h('button', { type: 'button', className: 'dsm-tl-note', onClick: () => onPick(id) }, badge)
+    }
+
+    /** What a row names after its verb: note ids for a change, chips for a lookup. */
+    function entryChips(entry, t, known, onPick) {
+      if (entry.op === 'read') {
+        const ids = Array.isArray(entry.ids) ? entry.ids : []
+        const head = ids.slice(0, 4)
+        return [
+          ...head.map(id => h(IdBadge, { key: id, id, live: known.has(id), onPick })),
+          ids.length > head.length ? h('span', { key: 'more', className: 'dsm-tl-more' }, `+${ids.length - head.length}`) : null,
+        ]
+      }
+      if (entry.op === 'list') {
+        return [
+          h('span', { key: 'q', className: 'dsm-tl-chip' }, entry.query === undefined || entry.query === '' ? t(`scope.${entry.scope ?? 'all'}`) : `\u201c${entry.query}\u201d`),
+          h('span', { key: 'n', className: 'dsm-tl-count' }, t('activity.notes', { count: entry.count ?? 0 })),
+        ]
+      }
+      if (entry.op === 'move') {
+        const live = typeof entry.id === 'string' && known.has(entry.id)
+        return [
+          h(IdBadge, { key: 'from', id: entry.from ?? '?', live: false, dead: true }),
+          h('span', { key: 'arrow', className: 'dsm-tl-arrow' }, '\u2192'),
+          h('button', { key: 'to', type: 'button', className: 'dsm-tl-note', disabled: !live, onClick: () => live && onPick(entry.id) },
+            h('span', { className: 'dsm-id', 'data-scope': entry.scope }, entry.id ?? '?'), entry.title ?? ''),
+        ]
+      }
+      const live = typeof entry.id === 'string' && known.has(entry.id) && entry.op !== 'delete'
+      return [
+        h('button', { key: 'id', type: 'button', className: 'dsm-tl-note', disabled: !live, onClick: () => live && onPick(entry.id) },
+          h('span', { className: 'dsm-id', 'data-scope': entry.scope }, entry.id), entry.title ?? ''),
+        entry.op === 'edit' && Array.isArray(entry.fields) && entry.fields.length > 0
+          ? h('span', { key: 'fields', className: 'dsm-tl-fields' }, t('op.fields', { fields: entry.fields.map(field => t(`field.${field}`)).join(', ') }))
+          : null,
+      ]
     }
 
     function ActivityView({ data, now, t, onPick, onReveal }) {
       const [showReads, setShowReads] = useState(false)
       const entries = data.activity ?? []
       const counts = useMemo(() => {
-        const result = { writes: 0, edits: 0, moves: 0, deletes: 0, reads: 0 }
-        for (const entry of entries) {
-          if (entry.op === 'write') result.writes += 1
-          else if (entry.op === 'edit') result.edits += 1
-          else if (entry.op === 'move') result.moves += 1
-          else if (entry.op === 'delete') result.deletes += 1
-          else result.reads += 1
-        }
-        return result
+        const total = { write: 0, edit: 0, move: 0, delete: 0, read: 0 }
+        for (const entry of entries) total[kindOf(entry)] += 1
+        return total
       }, [entries])
-      const shown = entries.filter(entry => showReads || (entry.op !== 'read' && entry.op !== 'list'))
+      const shown = entries.filter(entry => showReads || kindOf(entry) !== 'read')
       const known = new Set([...data.session, ...data.global].map(note => note.id))
       const groups = []
       for (const entry of shown) {
@@ -609,33 +668,26 @@ window.__ModuleLoader__.load({
       }
       return h('div', { className: 'dsm-activity' },
         h(PathsPanel, { data, t, onReveal }),
-        h('div', { className: 'dsm-activity-bar' },
-          h('span', { className: 'dsm-activity-summary' }, t('activity.summary', counts)),
-          h('label', { className: 'dsm-check' },
-            h('input', { type: 'checkbox', checked: showReads, onChange: event => setShowReads(event.target.checked) }),
-            t('activity.reads'))),
+        h('div', { className: 'dsm-activity-bar' }, STAT_KINDS.map(kind => h(StatChip, {
+          key: kind,
+          kind,
+          count: counts[kind],
+          t,
+          ...(kind === 'read' ? { open: showReads, onToggle: setShowReads } : {}),
+        }))),
         shown.length === 0
           ? h('p', { className: 'dsm-empty-line' }, t('activity.empty'))
           : groups.map(group => h('section', { key: group.day, className: 'dsm-day' },
             h('h3', { className: 'dsm-fold-head' }, group.day),
-            h('ol', { className: 'dsm-timeline' }, group.items.map((entry, index) => {
-              const op = entry.op === 'list' && entry.query ? 'search' : entry.op
-              const detail = activityText(entry, t)
-              const live = typeof entry.id === 'string' && known.has(entry.id) && entry.op !== 'delete'
-              return h('li', { key: `${entry.at}-${index}`, 'data-op': entry.op, 'data-actor': entry.actor },
-                h('span', { className: 'dsm-tl-icon' }, h(Icon, { size: 11, d: OP_ICON[entry.op] ?? OP_ICON.list })),
-                h('div', { className: 'dsm-tl-main' },
-                  h('div', { className: 'dsm-tl-line' },
-                    h('span', { className: 'dsm-tl-actor' }, t(`actor.${entry.actor === 'user' ? 'user' : 'agent'}`)),
-                    h('span', { className: 'dsm-tl-op' }, t(`op.${op}`)),
-                    entry.op === 'write' || entry.op === 'edit' || entry.op === 'delete'
-                      ? h('button', { type: 'button', className: 'dsm-tl-note', disabled: !live, onClick: () => live && onPick(entry.id) },
-                        h('span', { className: 'dsm-id', 'data-scope': entry.scope }, entry.id), entry.title ?? '')
-                      : null,
-                    entry.op === 'edit' && Array.isArray(entry.fields) && entry.fields.length > 0 ? h('span', { className: 'dsm-tl-fields' }, t('op.fields', { fields: entry.fields.map(field => t(`field.${field}`)).join(', ') })) : null,
-                    h('span', { className: 'dsm-tl-time', title: fullDate(entry.at) }, clock(entry.at))),
-                  detail === null ? null : h('div', { className: 'dsm-tl-detail' }, detail)))
-            })))))
+            h('ol', { className: 'dsm-timeline' }, group.items.map((entry, index) => h('li', {
+              key: `${entry.at}-${index}`, 'data-op': entry.op, 'data-actor': entry.actor,
+            },
+            h('span', { className: 'dsm-tl-icon' }, h(Icon, { size: 11, d: OP_ICON[entry.op] ?? OP_ICON.list })),
+            h('div', { className: 'dsm-tl-line' },
+              h('span', { className: 'dsm-tl-actor' }, t(`actor.${entry.actor === 'user' ? 'user' : 'agent'}`)),
+              h('span', { className: 'dsm-tl-op' }, t(`op.${entry.op === 'list' && entry.query === '' ? 'list' : entry.op === 'list' ? 'search' : entry.op}`)),
+              ...entryChips(entry, t, known, onPick),
+              h('span', { className: 'dsm-tl-time', title: fullDate(entry.at) }, clock(entry.at)))))))))
     }
 
     function PathRow({ label, path, t, onReveal }) {
@@ -861,9 +913,20 @@ window.__ModuleLoader__.load({
 .dsm-editor-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px}
 .dsm-hint{margin-right:auto;font-size:11px;color:var(--dsw-alias-label-tertiary,inherit)}
 
-.dsm-activity-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:16px 0 14px;padding-top:14px;border-top:1px solid var(--dsm-l1);font:var(--dsm-font-small,400 12px/17px system-ui);color:var(--dsw-alias-label-tertiary,inherit)}
-.dsm-activity-summary{min-width:0}
-.dsm-check{flex:none;display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}
+.dsm-activity-bar{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:16px 0 14px;padding-top:14px;border-top:1px solid var(--dsm-l1)}
+.dsm-stat{flex:none;display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 6px;border:1px solid var(--dsm-l1);border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary,inherit);font:var(--dsm-font-small,400 12px/17px system-ui)}
+.dsm-stat svg{flex:none;color:var(--dsm-tone,inherit)}
+.dsm-stat[data-kind="write"]{--dsm-tone:var(--dsm-ok)}
+.dsm-stat[data-kind="edit"]{--dsm-tone:var(--dsm-session)}
+.dsm-stat[data-kind="move"]{--dsm-tone:var(--dsm-global)}
+.dsm-stat[data-kind="delete"]{--dsm-tone:var(--dsm-danger)}
+.dsm-stat[data-kind="read"]{--dsm-tone:var(--dsw-alias-label-tertiary,inherit);margin-left:auto}
+.dsm-stat-count{font-variant-numeric:tabular-nums;font-weight:600;color:var(--dsw-alias-label-primary,inherit)}
+.dsm-stat-label{font-size:11px;color:var(--dsw-alias-label-tertiary,inherit)}
+.dsm-stat[data-dim="true"]{opacity:.42}
+.dsm-stat[type="button"]{cursor:pointer}
+.dsm-stat[type="button"]:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.1))}
+.dsm-stat[aria-pressed="true"]{border-color:color-mix(in srgb,var(--dsw-alias-label-tertiary,#888) 45%,transparent);background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.08))}
 .dsm-day+.dsm-day{margin-top:14px}
 .dsm-fold-head{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:11px;line-height:16px;letter-spacing:.12em;text-transform:uppercase;font-weight:400;color:var(--dsw-alias-label-tertiary,inherit)}
 .dsm-fold-head svg{flex:none;opacity:.8}
@@ -875,8 +938,7 @@ window.__ModuleLoader__.load({
 .dsm-timeline>li[data-op="edit"] .dsm-tl-icon{color:var(--dsm-session);border-color:color-mix(in srgb,var(--dsm-session) 40%,transparent)}
 .dsm-timeline>li[data-op="move"] .dsm-tl-icon{color:var(--dsm-global);border-color:color-mix(in srgb,var(--dsm-global) 40%,transparent)}
 .dsm-timeline>li[data-op="delete"] .dsm-tl-icon{color:var(--dsm-danger);border-color:color-mix(in srgb,var(--dsm-danger) 35%,transparent)}
-.dsm-tl-main{flex:1;min-width:0;padding-top:1px}
-.dsm-tl-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px;font:var(--dsm-font-small,400 12px/18px system-ui)}
+.dsm-tl-line{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px;font:var(--dsm-font-small,400 12px/18px system-ui)}
 .dsm-tl-actor{font-weight:600}
 .dsm-timeline>li[data-actor="user"] .dsm-tl-actor{color:var(--dsw-alias-state-warn-label,inherit)}
 .dsm-tl-op{color:var(--dsw-alias-label-secondary,inherit)}
@@ -886,7 +948,9 @@ window.__ModuleLoader__.load({
 .dsm-tl-note .dsm-id{align-self:center}
 .dsm-tl-fields{color:var(--dsw-alias-label-tertiary,inherit)}
 .dsm-tl-time{margin-left:auto;font-size:11px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary,inherit)}
-.dsm-tl-detail{font:var(--dsm-font-small,400 12px/17px system-ui);color:var(--dsw-alias-label-tertiary,inherit);overflow-wrap:anywhere}
+.dsm-tl-chip{flex:none;display:inline-flex;align-items:center;height:16px;max-width:160px;padding:0 5px;border-radius:4px;background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.1));font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary,inherit);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dsm-tl-count,.dsm-tl-more,.dsm-tl-arrow{flex:none;font-size:11px;color:var(--dsw-alias-label-tertiary,inherit)}
+.dsm-id[data-dead="true"]{text-decoration:line-through;opacity:.55}
 
 .dsm-paths{display:flex;flex-direction:column}
 .dsm-path{display:flex;align-items:center;gap:6px;min-width:0;padding:7px 0}
