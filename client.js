@@ -76,6 +76,7 @@ window.__ModuleLoader__.load({
         'time.hour': '{count} h ago',
         'time.day': '{count} d ago',
         'activity.empty': 'Nothing has happened to memory in this conversation yet.',
+        'activity.filtered': 'Every kind is hidden. Click a count above to show it again.',
         'actor.agent': 'Agent',
         'actor.user': 'You',
         'op.write': 'saved',
@@ -88,8 +89,8 @@ window.__ModuleLoader__.load({
         'stat.move': 'Moved',
         'stat.delete': 'Deleted',
         'stat.read': 'Reads',
-        'stat.show': 'Show lookups',
-        'stat.hide': 'Hide lookups',
+        'stat.show': 'click to show',
+        'stat.hide': 'click to hide',
         'activity.notes': '{count} notes',
         'op.list': 'listed',
         'op.search': 'searched',
@@ -155,6 +156,7 @@ window.__ModuleLoader__.load({
         'time.hour': '{count} 小时前',
         'time.day': '{count} 天前',
         'activity.empty': '本会话还没有任何记忆操作。',
+        'activity.filtered': '所有类型都被隐藏了，点上面的数字可以重新显示。',
         'actor.agent': 'Agent',
         'actor.user': '你',
         'op.write': '保存了',
@@ -167,8 +169,8 @@ window.__ModuleLoader__.load({
         'stat.move': '移动',
         'stat.delete': '删除',
         'stat.read': '读取',
-        'stat.show': '显示读取',
-        'stat.hide': '隐藏读取',
+        'stat.show': '点击显示',
+        'stat.hide': '点击隐藏',
         'activity.notes': '{count} 条',
         'op.list': '列出了',
         'op.search': '搜索了',
@@ -586,24 +588,22 @@ window.__ModuleLoader__.load({
 
     const STAT_KINDS = ['write', 'edit', 'move', 'delete', 'read']
 
-    /** One count of the ledger: icon, number, word — the reads one also toggles. */
-    function StatChip({ kind, count, open, onToggle, t }) {
-      const interactive = onToggle !== undefined
-      const props = {
+    /** One kind of the ledger: a tinted tile that also filters that kind. */
+    function StatChip({ kind, count, shown, onToggle, t }) {
+      return h('button', {
+        type: 'button',
         className: 'dsm-stat',
         'data-kind': kind,
-        'data-dim': (interactive ? !open : count === 0) ? 'true' : undefined,
-      }
-      if (interactive) {
-        props.type = 'button'
-        props['aria-pressed'] = open ? 'true' : 'false'
-        props.title = t(open ? 'stat.hide' : 'stat.show')
-        props.onClick = () => onToggle(!open)
-      }
-      return h(interactive ? 'button' : 'span', props,
-        h(Icon, { size: 10, d: OP_ICON[kind] }),
-        h('span', { className: 'dsm-stat-count' }, String(count)),
-        h('span', { className: 'dsm-stat-label' }, t(`stat.${kind}`)))
+        'data-off': shown ? undefined : 'true',
+        'data-empty': count === 0 ? 'true' : undefined,
+        'aria-pressed': shown ? 'true' : 'false',
+        title: `${t(`stat.${kind}`)} \u2014 ${t(shown ? 'stat.hide' : 'stat.show')}`,
+        onClick: () => onToggle(kind),
+      },
+      h('span', { className: 'dsm-stat-top' },
+        h(Icon, { size: 11, d: OP_ICON[kind] }),
+        h('span', { className: 'dsm-stat-count' }, String(count))),
+      h('span', { className: 'dsm-stat-label' }, t(`stat.${kind}`)))
     }
 
     /** A clicked note id, or a plain badge when the note is gone. */
@@ -649,14 +649,20 @@ window.__ModuleLoader__.load({
     }
 
     function ActivityView({ data, now, t, onPick, onReveal }) {
-      const [showReads, setShowReads] = useState(false)
+      const [hidden, setHidden] = useState(() => new Set(['read']))
       const entries = data.activity ?? []
       const counts = useMemo(() => {
         const total = { write: 0, edit: 0, move: 0, delete: 0, read: 0 }
         for (const entry of entries) total[kindOf(entry)] += 1
         return total
       }, [entries])
-      const shown = entries.filter(entry => showReads || kindOf(entry) !== 'read')
+      const toggle = kind => setHidden((previous) => {
+        const next = new Set(previous)
+        if (next.has(kind)) next.delete(kind)
+        else next.add(kind)
+        return next
+      })
+      const shown = entries.filter(entry => !hidden.has(kindOf(entry)))
       const known = new Set([...data.session, ...data.global].map(note => note.id))
       const groups = []
       for (const entry of shown) {
@@ -670,11 +676,12 @@ window.__ModuleLoader__.load({
           key: kind,
           kind,
           count: counts[kind],
+          shown: !hidden.has(kind),
+          onToggle: toggle,
           t,
-          ...(kind === 'read' ? { open: showReads, onToggle: setShowReads } : {}),
         }))),
         shown.length === 0
-          ? h('p', { className: 'dsm-empty-line' }, t('activity.empty'))
+          ? h('p', { className: 'dsm-empty-line' }, t(entries.length === 0 ? 'activity.empty' : 'activity.filtered'))
           : groups.map(group => h('section', { key: group.day, className: 'dsm-day' },
             h('h3', { className: 'dsm-fold-head' }, group.day),
             h('ol', { className: 'dsm-timeline' }, group.items.map((entry, index) => h('li', {
@@ -910,21 +917,22 @@ window.__ModuleLoader__.load({
 .dsm-editor-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px}
 .dsm-hint{margin-right:auto;font-size:12px;color:var(--dsw-alias-label-tertiary,inherit)}
 
-.dsm-activity-bar{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:16px 0 14px;padding-top:14px;border-top:1px solid var(--dsm-l1)}
-.dsm-stat{flex:none;display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 6px;border:1px solid var(--dsm-l1);border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary,inherit);font:var(--dsm-font-small,400 13px/18px system-ui)}
-.dsm-stat svg{flex:none;color:var(--dsm-tone,inherit)}
+.dsm-activity-bar{display:flex;align-items:stretch;gap:6px;margin:16px 0 14px;padding-top:14px;border-top:1px solid var(--dsm-l1)}
+.dsm-stat{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:7px 9px;border:1px solid color-mix(in srgb,var(--dsm-tone) 34%,var(--dsm-l1));border-radius:8px;background:color-mix(in srgb,var(--dsm-tone) 9%,transparent);cursor:pointer;text-align:left;transition:background .12s ease,border-color .12s ease}
+.dsm-stat:hover{background:color-mix(in srgb,var(--dsm-tone) 16%,transparent)}
+.dsm-stat-top{display:flex;align-items:center;gap:5px;min-width:0}
+.dsm-stat-top svg{flex:none;color:var(--dsm-tone,inherit)}
+.dsm-stat-count{font:var(--dsm-font-strong,600 14px/20px system-ui);font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-primary,inherit)}
+.dsm-stat-label{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:14px;color:var(--dsw-alias-label-tertiary,inherit)}
 .dsm-stat[data-kind="write"]{--dsm-tone:var(--dsm-ok)}
 .dsm-stat[data-kind="edit"]{--dsm-tone:var(--dsm-session)}
 .dsm-stat[data-kind="move"]{--dsm-tone:var(--dsm-global)}
 .dsm-stat[data-kind="delete"]{--dsm-tone:var(--dsm-danger)}
-.dsm-stat[data-kind="read"]{--dsm-tone:var(--dsw-alias-label-tertiary,inherit);margin-left:auto}
-.dsm-stat-count{font-variant-numeric:tabular-nums;font-weight:600;color:var(--dsw-alias-label-primary,inherit)}
-.dsm-stat-label{font-size:12px;color:var(--dsw-alias-label-tertiary,inherit)}
-.dsm-stat[data-dim="true"]{opacity:.42}
-.dsm-stat[type="button"]{cursor:pointer}
-.dsm-stat[type="button"]:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.1))}
-.dsm-stat[aria-pressed="true"]{border-color:color-mix(in srgb,var(--dsw-alias-label-tertiary,#888) 45%,transparent);background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.08))}
-.dsm-day+.dsm-day{margin-top:14px}
+.dsm-stat[data-kind="read"]{--dsm-tone:var(--dsw-alias-label-tertiary,inherit)}
+.dsm-stat[data-off="true"]{border-color:var(--dsm-l1);background:transparent}
+.dsm-stat[data-off="true"] .dsm-stat-top svg{opacity:.4}
+.dsm-stat[data-off="true"] .dsm-stat-count{color:var(--dsw-alias-label-tertiary,inherit)}
+.dsm-stat[data-empty="true"]{opacity:.55}
 .dsm-fold-head{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px;line-height:17px;letter-spacing:.12em;text-transform:uppercase;font-weight:400;color:var(--dsw-alias-label-tertiary,inherit)}
 .dsm-fold-head svg{flex:none;opacity:.8}
 .dsm-timeline{list-style:none;margin:0;padding:0}
