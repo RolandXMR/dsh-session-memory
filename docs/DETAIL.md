@@ -13,14 +13,14 @@ Memory notes for DeepSeek Harness agents, in two scopes.
 |---|---|
 | `write_memory` | Adds a note (`scope`, `title`, `content`, `tags`). Refuses a duplicate title and reports notes that look alike, so the agent merges instead of piling up restatements. |
 | `edit_memory` | Changes a note in place (`title`, `content`, `append`, `tags`) or moves it between scopes (`scope`). |
-| `read_memory` | Lists notes, searches them (`query`), or reads them in full (`id`, several allowed). |
+| `read_memory` | Lists notes, searches them (`query`), or reads them (`id`, several allowed; `offset` continues a long note). |
 | `delete_memory` | Moves notes to the trash folder, where a person can still restore them. |
 
 The bundled **session-memory** skill tells the agent what is worth remembering, which scope to use, and how to keep notes true.
 
 ## What the agent sees
 
-Each session gets a short memory index in its context: every note's id, title, tags, and the start of its body, at most 3,000 characters. It is a DSH prompt *context*, recorded in the conversation only when it changes or compaction removes it — an unchanged memory costs nothing on later turns, and a change never invalidates the cached system prompt. Long notes are read in full with `read_memory`.
+Each session gets a short memory index in its context: every note's id, title, tags, and the start of its body, at most 3,000 characters. It is a DSH prompt *context*, recorded in the conversation only when it changes or compaction removes it — an unchanged memory costs nothing on later turns, and a change never invalidates the cached system prompt. Bodies are saved whole, with no length limit; `read_memory` returns one at a time up to `readChars` characters and says which `offset` continues a longer one.
 
 ## The Memory side card
 
@@ -53,4 +53,4 @@ Edit or add files with any editor; the card and the agent's index pick the chang
 
 ## Configuration
 
-`home`, `maxTitleChars` (120), `maxContentChars` (4000), `maxSessionNotes` (50), `maxGlobalNotes` (100), `promptChars` (3000; 0 turns the index off), `previewChars` (120), `logReads` (true). The `DSH_SESSION_MEMORY_HOME` environment variable overrides `home`.
+`home`, `maxTitleChars` (120; longer titles are refused), `readChars` (4000; how much of a body one `read_memory` call returns, 0 for all), `maxSessionNotes` (50), `maxGlobalNotes` (100), `promptChars` (3000; 0 turns the index off), `previewChars` (120), `logReads` (true). The `DSH_SESSION_MEMORY_HOME` environment variable overrides `home`.

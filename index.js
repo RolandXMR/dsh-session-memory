@@ -29,7 +29,9 @@ export const inject = ['tools', 'systemPrompt']
 export const DEFAULTS = Object.freeze({
   home: '~/.dsh-session-memory',
   maxTitleChars: 120,
-  maxContentChars: 4000,
+  // A note's body is saved whole, however long. read_memory returns at most
+  // this many characters of it per call (0: no limit) and says how to read on.
+  readChars: 4000,
   maxSessionNotes: 50,
   maxGlobalNotes: 100,
   // The memory index in the prompt: total characters (0 turns it off) and

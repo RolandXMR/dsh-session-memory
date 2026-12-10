@@ -32,7 +32,7 @@ Do not write what the code, the repository, or the conversation's next turn alre
 
 - When a note turns out wrong or stale, fix it with `edit_memory` right away, or delete it. A wrong note misleads every later turn.
 - `edit_memory` with `append` adds a paragraph; with `content` it replaces the body.
-- The list in your context shows only the start of long notes. Call `read_memory` with the id before you rely on details, and `read_memory` with `query` to search when the list says notes were left out.
+- The list in your context shows only the start of long notes. Call `read_memory` with the id before you rely on details, and `read_memory` with `query` to search when the list says notes were left out. A very long body comes back in parts; the reply names the `offset` that continues it.
 
 ## The person can see and change memory
 

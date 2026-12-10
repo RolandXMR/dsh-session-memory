@@ -10,7 +10,7 @@
       config:
         home: '~/.dsh-session-memory'
         maxTitleChars: 120
-        maxContentChars: 4000
+        readChars: 4000
         maxSessionNotes: 50
         maxGlobalNotes: 100
         promptChars: 3000

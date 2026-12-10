@@ -12,7 +12,7 @@ const { MemoryStore, MemoryError, resolveHome } = await import('../lib/store.js'
 const { parseNote, formatNote, cleanTags } = await import('../lib/note.js')
 const { renderIndex } = await import('../lib/context.js')
 const { similarNotes, searchNotes } = await import('../lib/similar.js')
-const { createTools, idList } = await import('../lib/tools.js')
+const { createTools, idList, noteText } = await import('../lib/tools.js')
 const { panelRoutes } = await import('../lib/panel.js')
 const plugin = await import('../index.js')
 
@@ -46,6 +46,9 @@ const s2 = await store.create('session', A, { title: 'Lockfile rule', content: '
 assert.equal(s2.note.id, 's2')
 assert.equal(s2.similar[0]?.id, 's1', 'a restatement is reported')
 await assert.rejects(store.create('session', A, { title: 'x'.repeat(121), content: 'y' }, agentMeta), MemoryError)
+const long = 'word '.repeat(3000).trim()
+const big = await store.create('session', 'session-cccc-3333', { title: 'A long note', content: long }, agentMeta)
+assert.equal(store.get(big.note.id, 'session-cccc-3333').content, long, 'a long body is saved whole')
 await assert.rejects(store.create('session', A, { title: 'two\nlines', content: 'y' }, agentMeta), /one line/)
 await assert.rejects(store.create('session', undefined, { title: 't', content: 'y' }, agentMeta), /needs a conversation/)
 await store.create('session', A, { title: 'Third', content: 'c3' }, agentMeta)
@@ -120,6 +123,21 @@ assert.match((await run('read_memory', { id: many })).text, /Not handled, past t
 assert.deepEqual(idList('s1, g2;s1 g3'), ['s1', 'g2', 'g3'])
 const log = store.activity(B)
 assert.deepEqual(log.slice(0, 4).map(entry => entry.op), ['delete', 'delete', 'read', 'list'])
+
+// ---- a long body is read in parts
+const body = 'abcdefghij'.repeat(1000)
+const longNote = { id: 's9', title: 'Long', scope: 'session', updated: 'u', updatedBy: 'agent', content: body }
+const first = noteText(longNote, 0, 4000)
+assert.ok(first.includes(body.slice(0, 4000)) && !first.includes(body.slice(0, 4001)))
+assert.match(first, /Characters 0–4000 of 10000\. read_memory with id "s9" and offset 4000 continues\.\)$/)
+assert.match(noteText(longNote, 8000, 4000), /\n\n…abc[a-j]*hij\n\n\(Characters 8000–10000 of 10000\.\)$/)
+assert.match(noteText(longNote, 20000, 4000), /past its end/)
+assert.ok(noteText(longNote, 0, 0).endsWith(body), 'readChars 0 shows the whole body')
+assert.ok(noteText({ ...longNote, content: 'short' }, 0, 4000).endsWith('\n\nshort'), 'a short body has no part line')
+const longWrite = await run('write_memory', { scope: 'session', title: 'Paste', content: body })
+assert.equal(longWrite.ok, true, 'write_memory takes a long body')
+assert.match((await run('read_memory', { id: longWrite.id, offset: 4000 })).text, /Characters 4000–8000 of 10000/)
+await run('delete_memory', { id: longWrite.id })
 
 // ---- the panel routes
 const panel = panelRoutes({ store, config, ownerOfId: id => id })

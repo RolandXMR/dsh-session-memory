@@ -456,8 +456,7 @@ window.__ModuleLoader__.load({
         area.style.height = `${Math.min(Math.max(area.scrollHeight, 84), 320)}px`
       }, [content])
       const maxTitle = limits?.maxTitleChars ?? 120
-      const maxContent = limits?.maxContentChars ?? 4000
-      const ready = title.trim() !== '' && content.trim() !== '' && title.length <= maxTitle && content.length <= maxContent && !saving
+      const ready = title.trim() !== '' && content.trim() !== '' && title.length <= maxTitle && !saving
       const submit = async () => {
         if (!ready) return
         setSaving(true)
@@ -486,7 +485,7 @@ window.__ModuleLoader__.load({
           h('input', { ref: titleRef, className: 'dsm-input', value: title, placeholder: t('editor.title.placeholder'), onChange: event => setTitle(event.target.value.replace(/\n/gu, ' ')) })),
         h('label', { className: 'dsm-field' },
           h('span', { className: 'dsm-field-label' }, t('editor.content'),
-            h('span', { className: 'dsm-counter', 'data-over': content.length > maxContent ? 'true' : undefined }, `${content.length}/${maxContent}`)),
+            h('span', { className: 'dsm-counter' }, String(content.length))),
           h('textarea', { ref: areaRef, className: 'dsm-input dsm-area', value: content, placeholder: t('editor.content.placeholder'), onChange: event => setContent(event.target.value) })),
         h('label', { className: 'dsm-field' },
           h('span', { className: 'dsm-field-label' }, t('editor.tags')),
