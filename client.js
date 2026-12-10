@@ -430,13 +430,14 @@ window.__ModuleLoader__.load({
       list: 'M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01',
     }
 
+    /** The card's own mark: a database, a solid lid over two open shelves. */
     function TabGlyph(size) {
       const s = typeof size === 'number' ? size : 16
       return h('span', { className: 'dsm-tab-glyph' },
-        h('svg', { width: s, height: s, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
-          h('path', { d: 'M7 3.5h8.5L20 8v11a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5z' }),
-          h('path', { d: 'M15 3.5V8.5h5' }),
-          h('path', { d: 'M9 12.5h7M9 16h4.5' })))
+        h('svg', { width: s, height: s, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.1, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
+          h('ellipse', { cx: 12, cy: 6.3, rx: 7, ry: 2.8, fill: 'currentColor', stroke: 'none' }),
+          h('path', { d: 'M5 6.3v11.4c0 1.5 3.13 2.7 7 2.7s7-1.2 7-2.7V6.3' }),
+          h('path', { d: 'M5 12c0 1.5 3.13 2.7 7 2.7s7-1.2 7-2.7' })))
     }
 
     // ---- pieces -------------------------------------------------------------------
@@ -820,7 +821,8 @@ window.__ModuleLoader__.load({
 .dsm-root button,.dsm-root input,.dsm-root textarea{font:inherit;color:inherit}
 .dsm-root :focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent,var(--dsm-session));outline-offset:-1px}
 .dsm-icon{flex:none;display:block}
-.dsm-tab-glyph{display:inline-flex;color:var(--dsw-alias-brand-primary,var(--dsw-alias-label-primary))}
+.dsm-tab-glyph{display:inline-flex;color:var(--dsm-logo,#0f9b8e)}
+[data-ds-dark-theme] .dsm-tab-glyph{color:var(--dsm-logo-dark,#3ddbc8)}
 
 .dsm-header{flex:none;display:flex;align-items:center;gap:4px;height:40px;padding:0 10px 0 18px;border-bottom:1px solid var(--dsm-l1)}
 .dsm-heading{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;overflow:hidden;white-space:nowrap}
