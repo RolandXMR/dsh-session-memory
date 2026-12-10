@@ -120,7 +120,7 @@ window.__ModuleLoader__.load({
         'view.activity': '动态',
         'search': '筛选笔记',
         'search.none': '没有笔记匹配“{query}”。',
-        'section.session': '本会话',
+        'section.session': '会话',
         'section.global': '全局',
         'section.session.hint': '只有本会话及其子代理能看到。',
         'section.global.hint': '所有会话都能看到。',
@@ -183,7 +183,7 @@ window.__ModuleLoader__.load({
         'scope.all': '全部',
         'day.today': '今天',
         'day.yesterday': '昨天',
-        'paths.session': '本会话',
+        'paths.session': '会话',
         'paths.global': '全局',
         'paths.trash': '已删除',
         'error.load': '无法读取记忆：{message}',
@@ -209,7 +209,6 @@ window.__ModuleLoader__.load({
     function useMemory(sessionId, visible) {
       const [data, setData] = useState(null)
       const [error, setError] = useState(null)
-      const [busy, setBusy] = useState(false)
       const version = useRef(null)
       const alive = useRef(true)
       const target = useRef(sessionId)
@@ -218,7 +217,6 @@ window.__ModuleLoader__.load({
       const load = useCallback(async ({ force = false } = {}) => {
         const id = target.current
         if (typeof id !== 'string' || id === '') return
-        setBusy(true)
         try {
           const value = await call('state', { sessionId: id, since: force ? undefined : version.current ?? undefined })
           if (!alive.current || target.current !== id) return
@@ -228,8 +226,6 @@ window.__ModuleLoader__.load({
           setData(value)
         } catch (failure) {
           if (alive.current) setError(failure instanceof Error ? failure.message : String(failure))
-        } finally {
-          if (alive.current) setBusy(false)
         }
       }, [])
 
@@ -258,7 +254,8 @@ window.__ModuleLoader__.load({
         }
       }, [visible, sessionId, load])
 
-      return { data, error, busy, reload: () => load({ force: true }) }
+      const reload = useCallback(() => load({ force: true }), [load])
+      return { data, error, reload }
     }
 
     function useNow(intervalMs = 30_000) {
@@ -442,12 +439,6 @@ window.__ModuleLoader__.load({
 
     // ---- pieces -------------------------------------------------------------------
 
-    function ScopeMark({ scope, t }) {
-      return h('span', { className: 'dsm-scope', 'data-scope': scope },
-        scope === 'global' ? h(GlobeIcon, { size: 11 }) : h(ChatIcon, { size: 11 }),
-        t(`scope.${scope}`))
-    }
-
     function Editor({ initial, t, limits, onSave, onCancel }) {
       const [scope, setScope] = useState(initial.scope)
       const [title, setTitle] = useState(initial.title ?? '')
@@ -552,7 +543,7 @@ window.__ModuleLoader__.load({
               h('button', { type: 'button', className: 'dsm-action dsm-action-danger', onClick: () => setConfirming(true) }, h(TrashIcon), t('delete')))) : null)
     }
 
-    function Section({ scope, notes, total, capacity, t, children, onReveal }) {
+    function Section({ scope, total, capacity, t, children, onReveal }) {
       return h('section', { className: 'dsm-section', 'data-scope': scope },
         h('header', { className: 'dsm-section-head' },
           h('span', { className: 'dsm-section-mark' }, scope === 'global' ? h(GlobeIcon) : h(ChatIcon)),
@@ -570,13 +561,11 @@ window.__ModuleLoader__.load({
       }), [data, query])
       const total = data.session.length + data.global.length
       const renderList = scope => {
-        const notes = filtered[scope]
-        const items = notes.map(note => editor?.id === note.id
-          ? h('li', { key: note.id, className: 'dsm-editor-slot' }, h(Editor, { initial: note, t, limits: data.limits, onSave: actions.save, onCancel: () => setEditor(null) }))
-          : h(NoteCard, { key: note.id, note, now, t, actions, open: openId === note.id, onToggle: () => setOpenId(openId === note.id ? null : note.id) }))
         if (data[scope].length === 0) return h('p', { className: 'dsm-empty-line' }, t(`empty.${scope}`))
-        if (notes.length === 0) return null
-        return h('ul', { className: 'dsm-list' }, items)
+        if (filtered[scope].length === 0) return null
+        return h('ul', { className: 'dsm-list' }, filtered[scope].map(note => editor?.id === note.id
+          ? h('li', { key: note.id, className: 'dsm-editor-slot' }, h(Editor, { initial: note, t, limits: data.limits, onSave: actions.save, onCancel: () => setEditor(null) }))
+          : h(NoteCard, { key: note.id, note, now, t, actions, open: openId === note.id, onToggle: () => setOpenId(openId === note.id ? null : note.id) })))
       }
       const nothing = query.trim() !== '' && filtered.session.length === 0 && filtered.global.length === 0
       return h('div', { className: 'dsm-notes' },
@@ -587,8 +576,8 @@ window.__ModuleLoader__.load({
           ? h('div', { className: 'dsm-new' }, h(Editor, { initial: editor, t, limits: data.limits, onSave: actions.save, onCancel: () => setEditor(null) }))
           : null,
         nothing ? h('p', { className: 'dsm-empty-line' }, t('search.none', { query })) : null,
-        h(Section, { scope: 'session', notes: filtered.session, total: data.session.length, capacity: data.limits.maxSessionNotes, t, onReveal: () => onReveal('session') }, renderList('session')),
-        h(Section, { scope: 'global', notes: filtered.global, total: data.global.length, capacity: data.limits.maxGlobalNotes, t, onReveal: () => onReveal('global') }, renderList('global')))
+        h(Section, { scope: 'session', total: data.session.length, capacity: data.limits.maxSessionNotes, t, onReveal: () => onReveal('session') }, renderList('session')),
+        h(Section, { scope: 'global', total: data.global.length, capacity: data.limits.maxGlobalNotes, t, onReveal: () => onReveal('global') }, renderList('global')))
     }
 
     /** Every lookup — reading by id, listing, searching — is one stat kind. */
@@ -617,11 +606,11 @@ window.__ModuleLoader__.load({
       h('span', { className: 'dsm-stat-label' }, t(`stat.${kind}`)))
     }
 
-    /** A clicked note id, or a plain badge when the note is gone. */
-    function IdBadge({ id, live, onPick, dead }) {
-      const badge = h('span', { className: 'dsm-id', 'data-scope': scopeOfId(id), 'data-dead': dead || !live ? 'true' : undefined }, id)
-      if (!live || onPick === undefined) return badge
-      return h('button', { type: 'button', className: 'dsm-tl-note', onClick: () => onPick(id) }, badge)
+    /** A note id (and title) that opens the note, or a struck-through badge when the note is gone. */
+    function NoteLink({ id, title, live, onPick }) {
+      const badge = h('span', { className: 'dsm-id', 'data-scope': scopeOfId(id), 'data-dead': live ? undefined : 'true' }, id)
+      if (title === undefined && !live) return badge
+      return h('button', { type: 'button', className: 'dsm-tl-note', disabled: !live, onClick: () => onPick(id) }, badge, title)
     }
 
     /** What a row names after its verb: note ids for a change, chips for a lookup. */
@@ -630,29 +619,27 @@ window.__ModuleLoader__.load({
         const ids = Array.isArray(entry.ids) ? entry.ids : []
         const head = ids.slice(0, 4)
         return [
-          ...head.map(id => h(IdBadge, { key: id, id, live: known.has(id), onPick })),
+          ...head.map(id => h(NoteLink, { key: id, id, live: known.has(id), onPick })),
           ids.length > head.length ? h('span', { key: 'more', className: 'dsm-tl-more' }, `+${ids.length - head.length}`) : null,
         ]
       }
       if (entry.op === 'list') {
         return [
-          h('span', { key: 'q', className: 'dsm-tl-chip' }, entry.query === undefined || entry.query === '' ? t(`scope.${entry.scope ?? 'all'}`) : `\u201c${entry.query}\u201d`),
+          h('span', { key: 'q', className: 'dsm-tl-chip' }, entry.query ? `\u201c${entry.query}\u201d` : t(`scope.${entry.scope ?? 'all'}`)),
           h('span', { key: 'n', className: 'dsm-tl-count' }, t('activity.notes', { count: entry.count ?? 0 })),
         ]
       }
+      const id = String(entry.id ?? '?')
+      const target = h(NoteLink, { key: 'id', id, title: entry.title ?? '', live: known.has(id) && entry.op !== 'delete', onPick })
       if (entry.op === 'move') {
-        const live = typeof entry.id === 'string' && known.has(entry.id)
         return [
-          h(IdBadge, { key: 'from', id: entry.from ?? '?', live: false, dead: true }),
+          h(NoteLink, { key: 'from', id: String(entry.from ?? '?'), live: false }),
           h('span', { key: 'arrow', className: 'dsm-tl-arrow' }, '\u2192'),
-          h('button', { key: 'to', type: 'button', className: 'dsm-tl-note', disabled: !live, onClick: () => live && onPick(entry.id) },
-            h('span', { className: 'dsm-id', 'data-scope': entry.scope }, entry.id ?? '?'), entry.title ?? ''),
+          target,
         ]
       }
-      const live = typeof entry.id === 'string' && known.has(entry.id) && entry.op !== 'delete'
       return [
-        h('button', { key: 'id', type: 'button', className: 'dsm-tl-note', disabled: !live, onClick: () => live && onPick(entry.id) },
-          h('span', { className: 'dsm-id', 'data-scope': entry.scope }, entry.id), entry.title ?? ''),
+        target,
         entry.op === 'edit' && Array.isArray(entry.fields) && entry.fields.length > 0
           ? h('span', { key: 'fields', className: 'dsm-tl-fields' }, t('op.fields', { fields: entry.fields.map(field => t(`field.${field}`)).join(', ') }))
           : null,
@@ -701,7 +688,7 @@ window.__ModuleLoader__.load({
             h('span', { className: 'dsm-tl-icon' }, h(Icon, { size: 11, d: OP_ICON[entry.op] ?? OP_ICON.list })),
             h('div', { className: 'dsm-tl-line' },
               h('span', { className: 'dsm-tl-actor' }, t(`actor.${entry.actor === 'user' ? 'user' : 'agent'}`)),
-              h('span', { className: 'dsm-tl-op' }, t(`op.${entry.op === 'list' && entry.query === '' ? 'list' : entry.op === 'list' ? 'search' : entry.op}`)),
+              h('span', { className: 'dsm-tl-op' }, t(`op.${entry.op !== 'list' ? entry.op : entry.query ? 'search' : 'list'}`)),
               ...entryChips(entry, t, known, onPick),
               h('span', { className: 'dsm-tl-time', title: fullDate(entry.at) }, clock(entry.at)))))))))
     }
@@ -781,6 +768,8 @@ window.__ModuleLoader__.load({
           return h('div', { className: 'dsm-root' }, h('div', { className: 'dsm-empty' }, TabGlyph(28), h('p', null, t('noSession'))))
         }
         const data = memory.data
+        // The tab badge counts changes to memory, not lookups.
+        const changes = data === null ? 0 : (data.activity ?? []).filter(entry => kindOf(entry) !== 'read').length
         const refresh = () => {
           setSpinning(true)
           memory.reload().finally(() => setTimeout(() => setSpinning(false), 400))
@@ -799,8 +788,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dsm-tabs', role: 'tablist' },
             ['notes', 'activity'].map(key => h('button', {
               key, type: 'button', role: 'tab', 'aria-selected': view === key ? 'true' : 'false', onClick: () => setView(key),
-            }, t(`view.${key}`), key === 'activity' && data !== null && (data.activity ?? []).some(entry => entry.op !== 'read' && entry.op !== 'list')
-              ? h('span', { className: 'dsm-tab-count' }, (data.activity ?? []).filter(entry => entry.op !== 'read' && entry.op !== 'list').length) : null))),
+            }, t(`view.${key}`), key === 'activity' && changes > 0 ? h('span', { className: 'dsm-tab-count' }, changes) : null))),
           memory.error === null && actionError === null ? null : h('div', { className: 'dsm-banner', 'data-tone': 'error' },
             h('span', null, t('error.load', { message: actionError ?? memory.error })),
             actionError === null ? null : h('button', { type: 'button', className: 'dsm-link', onClick: () => setActionError(null) }, '×')),
@@ -945,8 +933,7 @@ window.__ModuleLoader__.load({
 .dsm-stat[data-off="true"] .dsm-stat-top svg{opacity:.4}
 .dsm-stat[data-off="true"] .dsm-stat-count{color:var(--dsw-alias-label-tertiary,inherit)}
 .dsm-stat[data-empty="true"]{opacity:.55}
-.dsm-fold-head{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px;line-height:17px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:var(--dsw-alias-label-secondary,inherit)}
-.dsm-fold-head svg{flex:none;opacity:.8}
+.dsm-fold-head{margin:0 0 8px;font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px;line-height:17px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:var(--dsw-alias-label-secondary,inherit)}
 .dsm-timeline{list-style:none;margin:0;padding:0}
 .dsm-timeline>li{position:relative;display:flex;gap:10px;padding:0 0 14px}
 .dsm-timeline>li:not(:last-child)::before{content:'';position:absolute;left:9.5px;top:21px;bottom:0;width:1px;background:var(--dsm-l2)}
