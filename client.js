@@ -272,6 +272,12 @@ window.__ModuleLoader__.load({
 
     // ---- words ------------------------------------------------------------------
 
+    /** The active DSH locale id, read lazily so a language switch reaches dates too. */
+    let localeReader = () => undefined
+    const uiLocale = () => {
+      try { return localeReader() } catch { return undefined }
+    }
+
     function timeOf(iso) {
       const value = Date.parse(iso ?? '')
       return Number.isFinite(value) ? value : 0
@@ -290,12 +296,12 @@ window.__ModuleLoader__.load({
 
     function clock(iso) {
       const date = new Date(timeOf(iso))
-      return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      return date.toLocaleTimeString(uiLocale(), { hour: '2-digit', minute: '2-digit' })
     }
 
     function fullDate(iso) {
       const date = new Date(timeOf(iso))
-      return date.toLocaleString([], { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+      return date.toLocaleString(uiLocale(), { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
     }
 
     function dayLabel(iso, now, t) {
@@ -304,8 +310,12 @@ window.__ModuleLoader__.load({
       const start = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()
       const ms = date.getTime()
       if (ms >= start) return t('day.today')
-      if (ms >= start - 86_400_000) return t('day.yesterday')
-      return date.toLocaleDateString([], { month: 'short', day: 'numeric', weekday: 'short' })
+      // Calendar arithmetic, so a daylight-saving change cannot shift the boundary by an hour.
+      if (ms >= new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1).getTime()) return t('day.yesterday')
+      const sameYear = date.getFullYear() === today.getFullYear()
+      return date.toLocaleDateString(uiLocale(), sameYear
+        ? { month: 'short', day: 'numeric', weekday: 'short' }
+        : { year: 'numeric', month: 'short', day: 'numeric' })
     }
 
     function shortSession(id) {
@@ -933,7 +943,7 @@ window.__ModuleLoader__.load({
 .dsm-stat[data-off="true"] .dsm-stat-top svg{opacity:.4}
 .dsm-stat[data-off="true"] .dsm-stat-count{color:var(--dsw-alias-label-tertiary,inherit)}
 .dsm-stat[data-empty="true"]{opacity:.55}
-.dsm-fold-head{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px;line-height:17px;letter-spacing:.12em;text-transform:uppercase;font-weight:400;color:var(--dsw-alias-label-tertiary,inherit)}
+.dsm-fold-head{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px;line-height:17px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:var(--dsw-alias-label-secondary,inherit)}
 .dsm-fold-head svg{flex:none;opacity:.8}
 .dsm-timeline{list-style:none;margin:0;padding:0}
 .dsm-timeline>li{position:relative;display:flex;gap:10px;padding:0 0 14px}
@@ -984,6 +994,7 @@ window.__ModuleLoader__.load({
           document.head.appendChild(tag)
           return () => { tag.remove() }
         }, 'session-memory: styles')
+        localeReader = () => ctx.locale.getLocale?.()?.active
         const t = ctx.locale.bind(NS)
         const MemoryTab = makeTab(t)
         const descriptor = {
