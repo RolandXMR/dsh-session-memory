@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "会话记忆",
-    "description": "为 Agent 提供两种范围的记忆笔记：只属于一个会话的会话笔记，和所有会话都能看到的全局笔记，以 Markdown 文件保存在 ~/.dsh-session-memory。新增 write_memory、edit_memory、read_memory、delete_memory 四个工具、session-memory 技能，并在每个会话的上下文里放一份简短的记忆索引。「记忆」侧卡展示笔记、本会话里发生过的记忆操作，以及 Agent 实际收到的内容。",
+    "description": "为 Agent 提供两种范围的记忆笔记：只属于一个会话的会话笔记，和所有会话都能看到的全局笔记，以 Markdown 文件保存在 ~/.dsh-session-memory。新增 write_memory、edit_memory、read_memory、delete_memory 四个工具、session-memory 技能，并在每个会话的上下文里放一份简短的记忆索引。「记忆」侧卡展示笔记和本会话里发生过的记忆操作，以及这些笔记存放的文件夹。",
     "detail": "docs/DETAIL.md"
   }
 }

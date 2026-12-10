@@ -9,9 +9,8 @@
  *   id, title, tags, who changed it last, and when. A card opens in place to
  *   the full text, with Edit, Move, and Delete. New adds a note by hand.
  * - Activity: what happened to memory in this conversation — every note the
- *   agent or the person saved, edited, moved, deleted, or read — newest first.
- * - Agent view: the exact memory index the agent receives, its size against
- *   the budget, where the files live, and how the four tools work.
+ *   agent or the person saved, edited, moved, deleted, or read — newest first,
+ *   under a panel that records the three folders memory lives in.
  *
  * Data comes from the Host routes `api/session-memory/*`, polled while the
  * tab is visible (an unchanged store answers with one fingerprint). Plain
@@ -39,7 +38,6 @@ window.__ModuleLoader__.load({
         'refresh': 'Refresh',
         'view.notes': 'Notes',
         'view.activity': 'Activity',
-        'view.agent': 'Agent view',
         'search': 'Filter notes',
         'search.none': 'No note matches “{query}”.',
         'section.session': 'This session',
@@ -101,21 +99,10 @@ window.__ModuleLoader__.load({
         'scope.all': 'all',
         'day.today': 'Today',
         'day.yesterday': 'Yesterday',
-        'agent.lead': 'This is what the agent receives about memory. It arrives as a context message — repeated only when a note changes or compaction removes it — so an unchanged memory costs nothing on later turns.',
-        'agent.empty': 'Memory is empty, so the agent receives nothing about it. It can still call write_memory.',
-        'agent.size': '{chars} of {budget} characters',
-        'agent.off': 'The memory index is turned off (promptChars is 0). The agent finds notes with read_memory.',
-        'agent.where': 'Where it lives',
-        'agent.where.session': 'This session',
-        'agent.where.global': 'Global',
-        'agent.where.trash': 'Deleted notes',
-        'agent.how': 'How the agent manages it',
-        'agent.tool.write': 'adds a note to session or global memory; refuses a duplicate title and points out notes that look alike.',
-        'agent.tool.edit': 'changes a note in place, appends to it, or moves it between scopes.',
-        'agent.tool.read': 'lists, searches, or reads notes in full — the index above shows only the start of long notes.',
-        'agent.tool.delete': 'removes stale or merged notes to the trash folder.',
-        'agent.limits': 'Limits: {session} session notes, {global} global notes, {content} characters per note.',
-        'agent.files': 'Each note is a Markdown file you can open, edit, or back up; changes made there show up here and in the agent’s index.',
+        'paths.title': 'Where memory is stored',
+        'paths.session': 'This session',
+        'paths.global': 'Global',
+        'paths.trash': 'Deleted',
         'error.load': 'Memory could not be read: {message}',
         'noSession': 'Open a conversation to see its memory.',
       },
@@ -128,7 +115,6 @@ window.__ModuleLoader__.load({
         'refresh': '刷新',
         'view.notes': '笔记',
         'view.activity': '动态',
-        'view.agent': 'Agent 视角',
         'search': '筛选笔记',
         'search.none': '没有笔记匹配“{query}”。',
         'section.session': '本会话',
@@ -190,21 +176,10 @@ window.__ModuleLoader__.load({
         'scope.all': '全部',
         'day.today': '今天',
         'day.yesterday': '昨天',
-        'agent.lead': '这是 Agent 收到的记忆内容。它以上下文消息的形式出现——只在笔记变化或被压缩移除时才重新发送——所以记忆不变时，后续轮次不额外消耗。',
-        'agent.empty': '记忆为空，Agent 不会收到任何记忆内容；它仍可调用 write_memory。',
-        'agent.size': '{chars} / {budget} 字符',
-        'agent.off': '记忆索引已关闭（promptChars 为 0），Agent 通过 read_memory 查找笔记。',
-        'agent.where': '存放位置',
-        'agent.where.session': '本会话',
-        'agent.where.global': '全局',
-        'agent.where.trash': '已删除',
-        'agent.how': 'Agent 如何管理记忆',
-        'agent.tool.write': '向会话或全局记忆添加笔记；拒绝重复标题，并提示相似笔记。',
-        'agent.tool.edit': '原地修改笔记、追加内容，或在两个范围之间移动。',
-        'agent.tool.read': '列出、搜索或完整读取笔记——上面的索引只显示长笔记的开头。',
-        'agent.tool.delete': '把过时或已合并的笔记移到回收文件夹。',
-        'agent.limits': '上限：会话笔记 {session} 条，全局笔记 {global} 条，每条 {content} 字符。',
-        'agent.files': '每条笔记是一个 Markdown 文件，可以直接打开、编辑或备份；在文件里的修改会同步显示在这里和 Agent 的索引中。',
+        'paths.title': '存放位置',
+        'paths.session': '本会话',
+        'paths.global': '全局',
+        'paths.trash': '已删除',
         'error.load': '无法读取记忆：{message}',
         'noSession': '打开一个会话以查看它的记忆。',
       },
@@ -428,7 +403,7 @@ window.__ModuleLoader__.load({
     const GlobeIcon = ({ size = 13 }) => h(Icon, { size }, h('circle', { cx: 12, cy: 12, r: 8.5 }), h('path', { d: 'M3.5 12h17M12 3.5c2.5 2.4 3.6 5.2 3.6 8.5S14.5 18.1 12 20.5M12 3.5C9.5 5.9 8.4 8.7 8.4 12s1.1 6.1 3.6 8.5' }))
     const ChatIcon = ({ size = 13 }) => h(Icon, { size, d: 'M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 5 5z' })
     const CopyIcon = () => h(Icon, { size: 12 }, h('rect', { x: 8, y: 8, width: 12, height: 12, rx: 2 }), h('path', { d: 'M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2' }))
-    const ChevronIcon = ({ open }) => h(Icon, { size: 12, d: open ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6' })
+    const CheckIcon = () => h(Icon, { size: 12, d: 'm5 12.5 4.5 4.5L19 7' })
 
     const OP_ICON = {
       write: 'M12 5v14M5 12h14',
@@ -610,7 +585,7 @@ window.__ModuleLoader__.load({
       return null
     }
 
-    function ActivityView({ data, now, t, onPick }) {
+    function ActivityView({ data, now, t, onPick, onReveal }) {
       const [showReads, setShowReads] = useState(false)
       const entries = data.activity ?? []
       const counts = useMemo(() => {
@@ -633,6 +608,7 @@ window.__ModuleLoader__.load({
         groups[groups.length - 1].items.push(entry)
       }
       return h('div', { className: 'dsm-activity' },
+        h(PathsPanel, { data, t, onReveal }),
         h('div', { className: 'dsm-activity-bar' },
           h('span', { className: 'dsm-activity-summary' }, t('activity.summary', counts)),
           h('label', { className: 'dsm-check' },
@@ -666,36 +642,21 @@ window.__ModuleLoader__.load({
       const [copied, setCopied] = useState(false)
       return h('div', { className: 'dsm-path' },
         h('span', { className: 'dsm-path-label' }, label),
-        h('code', { className: 'dsm-path-value', title: path }, path),
+        h('code', { className: 'dsm-path-value', title: path }, h('bdi', null, path)),
         h('button', { type: 'button', className: 'dsm-icon-button dsm-small', title: copied ? t('copied') : t('copy'), 'aria-label': t('copy'),
-          onClick: async () => { if (await copyText(path)) { setCopied(true); setTimeout(() => setCopied(false), 1200) } } }, h(CopyIcon)),
+          'data-copied': copied ? 'true' : undefined,
+          onClick: async () => { if (await copyText(path)) { setCopied(true); setTimeout(() => setCopied(false), 1200) } } }, copied ? h(CheckIcon) : h(CopyIcon)),
         onReveal ? h('button', { type: 'button', className: 'dsm-icon-button dsm-small', title: t('reveal'), 'aria-label': t('reveal'), onClick: onReveal }, h(FolderIcon)) : null)
     }
 
-    function AgentView({ data, t, onReveal }) {
-      const [copied, setCopied] = useState(false)
-      const budget = data.limits.promptChars
-      const chars = data.prompt.chars
-      const ratio = budget > 0 ? Math.min(1, chars / budget) : 0
-      const tools = ['write', 'edit', 'read', 'delete']
-      return h('div', { className: 'dsm-agent' },
-        h('p', { className: 'dsm-lead' }, budget === 0 ? t('agent.off') : chars === 0 ? t('agent.empty') : t('agent.lead')),
-        chars === 0 ? null : h('div', { className: 'dsm-prompt' },
-          h('div', { className: 'dsm-prompt-head' },
-            h('span', { className: 'dsm-prompt-size' }, t('agent.size', { chars: chars.toLocaleString(), budget: budget.toLocaleString() })),
-            h('button', { type: 'button', className: 'dsm-icon-button dsm-small', title: copied ? t('copied') : t('copy'), 'aria-label': t('copy'),
-              onClick: async () => { if (await copyText(data.prompt.text)) { setCopied(true); setTimeout(() => setCopied(false), 1200) } } }, h(CopyIcon))),
-          h('div', { className: 'dsm-meter dsm-meter-wide', 'data-high': ratio > 0.9 ? 'true' : undefined }, h('span', { style: { width: `${ratio * 100}%` } })),
-          h('pre', { className: 'dsm-prompt-text' }, data.prompt.text)),
-        h('h3', { className: 'dsm-h' }, t('agent.how')),
-        h('ul', { className: 'dsm-tools' }, tools.map(name => h('li', { key: name },
-          h('code', null, `${name}_memory`), h('span', null, t(`agent.tool.${name}`))))),
-        h('p', { className: 'dsm-faint' }, t('agent.limits', { session: data.limits.maxSessionNotes, global: data.limits.maxGlobalNotes, content: data.limits.maxContentChars.toLocaleString() })),
-        h('h3', { className: 'dsm-h' }, t('agent.where')),
-        h(PathRow, { label: t('agent.where.session'), path: data.paths.session, t, onReveal: () => onReveal('session') }),
-        h(PathRow, { label: t('agent.where.global'), path: data.paths.global, t, onReveal: () => onReveal('global') }),
-        h(PathRow, { label: t('agent.where.trash'), path: data.paths.trash, t }),
-        h('p', { className: 'dsm-faint' }, t('agent.files')))
+    function PathsPanel({ data, t, onReveal }) {
+      return h('div', { className: 'dsm-paths' },
+        h('div', { className: 'dsm-paths-head' },
+          h('span', { className: 'dsm-section-mark' }, h(FolderIcon)),
+          h('span', { className: 'dsm-section-title' }, t('paths.title'))),
+        h(PathRow, { label: t('paths.session'), path: data.paths.session, t, onReveal: () => onReveal('session') }),
+        h(PathRow, { label: t('paths.global'), path: data.paths.global, t, onReveal: () => onReveal('global') }),
+        h(PathRow, { label: t('paths.trash'), path: data.paths.trash, t, onReveal: () => onReveal('trash') }))
     }
 
     // ---- the tab ------------------------------------------------------------------
@@ -770,7 +731,7 @@ window.__ModuleLoader__.load({
               onClick: () => { setView('notes'); setQuery(''); setOpenId(null); setEditor({ scope: 'session', title: '', content: '', tags: [] }) } }, h(PlusIcon)),
             h('button', { type: 'button', className: 'dsm-icon-button', title: t('refresh'), 'aria-label': t('refresh'), 'data-spin': spinning ? 'true' : undefined, onClick: refresh }, h(RefreshIcon))),
           h('div', { className: 'dsm-tabs', role: 'tablist' },
-            ['notes', 'activity', 'agent'].map(key => h('button', {
+            ['notes', 'activity'].map(key => h('button', {
               key, type: 'button', role: 'tab', 'aria-selected': view === key ? 'true' : 'false', onClick: () => setView(key),
             }, t(`view.${key}`), key === 'activity' && data !== null && (data.activity ?? []).some(entry => entry.op !== 'read' && entry.op !== 'list')
               ? h('span', { className: 'dsm-tab-count' }, (data.activity ?? []).filter(entry => entry.op !== 'read' && entry.op !== 'list').length) : null))),
@@ -782,9 +743,7 @@ window.__ModuleLoader__.load({
               ? (memory.error === null ? h('div', { className: 'dsm-skeleton' }, [0, 1, 2].map(index => h('span', { key: index }))) : null)
               : view === 'notes'
                 ? h(NotesView, { data, query, setQuery, openId, setOpenId, editor, setEditor, now, t, actions, onReveal: reveal })
-                : view === 'activity'
-                  ? h(ActivityView, { data, now, t, onPick: pick })
-                  : h(AgentView, { data, t, onReveal: reveal })))
+                : h(ActivityView, { data, now, t, onPick: pick, onReveal: reveal })))
       }
     }
 
@@ -797,9 +756,8 @@ window.__ModuleLoader__.load({
 .dsm-root :focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent,var(--dsm-session));outline-offset:-1px}
 .dsm-icon{flex:none;display:block}
 .dsm-tab-glyph{display:inline-flex;color:var(--dsw-alias-brand-primary,var(--dsw-alias-label-primary))}
-.dsm-faint{margin:6px 0 0;color:var(--dsw-alias-label-tertiary,inherit);font:var(--dsm-font-small,400 12px/17px system-ui)}
 
-.dsm-header{flex:none;display:flex;align-items:center;gap:4px;height:36px;padding:0 6px 0 12px;border-bottom:1px solid var(--dsm-l1)}
+.dsm-header{flex:none;display:flex;align-items:center;gap:4px;height:38px;padding:0 8px 0 14px;border-bottom:1px solid var(--dsm-l1)}
 .dsm-heading{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;overflow:hidden;white-space:nowrap}
 .dsm-title{flex:none;font:var(--dsm-font-strong,600 13px/19px system-ui)}
 .dsm-counts{min-width:0;display:inline-flex;gap:5px;overflow:hidden;text-overflow:ellipsis;font:var(--dsm-font-small,400 12px/17px system-ui);color:var(--dsw-alias-label-tertiary,inherit)}
@@ -810,29 +768,30 @@ window.__ModuleLoader__.load({
 .dsm-icon-button:disabled{opacity:.4;cursor:default}
 .dsm-icon-button.dsm-small{width:22px;height:22px;border-radius:5px}
 .dsm-icon-button[data-spin="true"] svg{animation:dsm-spin .8s linear infinite}
+.dsm-icon-button[data-copied="true"]{color:var(--dsm-ok)}
 
-.dsm-tabs{flex:none;display:flex;gap:2px;padding:6px 10px 0;border-bottom:1px solid var(--dsm-l1)}
+.dsm-tabs{flex:none;display:flex;gap:2px;padding:7px 14px 0;border-bottom:1px solid var(--dsm-l1)}
 .dsm-tabs button{position:relative;display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 8px;border:0;background:transparent;color:var(--dsw-alias-label-tertiary,inherit);cursor:pointer;font:var(--dsm-font-small,400 12px/17px system-ui);font-weight:500}
 .dsm-tabs button:hover{color:var(--dsw-alias-label-primary,inherit)}
 .dsm-tabs button[aria-selected="true"]{color:var(--dsw-alias-label-primary,inherit)}
 .dsm-tabs button[aria-selected="true"]::after{content:'';position:absolute;left:6px;right:6px;bottom:-1px;height:2px;border-radius:2px;background:var(--dsw-alias-label-primary,currentColor)}
 .dsm-tab-count{min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12));font-size:11px;line-height:16px;text-align:center;font-variant-numeric:tabular-nums}
 
-.dsm-banner{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 10px 0;padding:6px 8px;border-radius:6px;color:var(--dsm-danger);background:color-mix(in srgb,var(--dsm-danger) 8%,transparent);font:var(--dsm-font-small,400 12px/17px system-ui)}
+.dsm-banner{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 14px 0;padding:7px 10px;border-radius:6px;color:var(--dsm-danger);background:color-mix(in srgb,var(--dsm-danger) 8%,transparent);font:var(--dsm-font-small,400 12px/17px system-ui)}
 .dsm-link{padding:0 4px;border:0;background:transparent;cursor:pointer}
-.dsm-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:10px 10px 40px;scrollbar-width:thin}
+.dsm-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:14px 14px 44px;scrollbar-width:thin}
 
 .dsm-skeleton{display:flex;flex-direction:column;gap:8px}
 .dsm-skeleton span{height:58px;border-radius:8px;background:linear-gradient(90deg,var(--dsm-l1),var(--dsm-l2),var(--dsm-l1));background-size:200% 100%;animation:dsm-shimmer 1.2s ease-in-out infinite}
 .dsm-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:28px;text-align:center;color:var(--dsw-alias-label-tertiary,inherit)}
 .dsm-empty p{margin:0}
-.dsm-empty-line{margin:2px 0 4px;padding:10px 12px;border:1px dashed var(--dsm-l2);border-radius:8px;color:var(--dsw-alias-label-tertiary,inherit);font:var(--dsm-font-small,400 12px/17px system-ui)}
+.dsm-empty-line{margin:4px 0 6px;padding:12px 14px;border:1px dashed var(--dsm-l2);border-radius:8px;color:var(--dsw-alias-label-tertiary,inherit);font:var(--dsm-font-small,400 12px/17px system-ui)}
 
-.dsm-search{display:flex;align-items:center;gap:6px;height:28px;margin-bottom:10px;padding:0 8px;border:1px solid var(--dsm-l2);border-radius:6px;color:var(--dsw-alias-label-tertiary,inherit)}
+.dsm-search{display:flex;align-items:center;gap:6px;height:30px;margin-bottom:12px;padding:0 10px;border:1px solid var(--dsm-l2);border-radius:6px;color:var(--dsw-alias-label-tertiary,inherit)}
 .dsm-search:focus-within{border-color:color-mix(in srgb,var(--dsm-session) 50%,var(--dsm-l2))}
 .dsm-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--dsw-alias-label-primary,inherit)}
 
-.dsm-section+.dsm-section{margin-top:18px}
+.dsm-section+.dsm-section{margin-top:22px}
 .dsm-section-head{display:flex;align-items:center;gap:6px;height:22px}
 .dsm-section-mark{display:inline-flex;color:var(--dsm-tone)}
 .dsm-section[data-scope="session"]{--dsm-tone:var(--dsm-session)}
@@ -841,16 +800,14 @@ window.__ModuleLoader__.load({
 .dsm-section-count{margin-left:auto;font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:11px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary,inherit);cursor:help}
 .dsm-meter{height:2px;margin:3px 0 8px;border-radius:2px;background:var(--dsm-l1);overflow:hidden}
 .dsm-meter span{display:block;height:100%;border-radius:2px;background:color-mix(in srgb,var(--dsm-tone,var(--dsm-session)) 70%,transparent);transition:width .3s ease}
-.dsm-meter-wide{height:4px;margin:6px 0 8px}
-.dsm-meter[data-high="true"] span{background:var(--dsw-alias-state-warn-primary,#d99a06)}
 
-.dsm-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.dsm-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
 .dsm-card{--dsm-tone:var(--dsm-session);position:relative;border:1px solid var(--dsm-l2);border-radius:8px;background:var(--dsm-layer);overflow:hidden;transition:border-color .15s ease,box-shadow .15s ease;animation:dsm-in .22s cubic-bezier(.2,.9,.25,1.04) backwards}
 .dsm-card[data-scope="global"]{--dsm-tone:var(--dsm-global)}
 .dsm-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:color-mix(in srgb,var(--dsm-tone) 70%,transparent)}
 .dsm-card:hover{border-color:color-mix(in srgb,var(--dsm-tone) 40%,var(--dsm-l2))}
 .dsm-card[data-open="true"]{border-color:color-mix(in srgb,var(--dsm-tone) 50%,var(--dsm-l2));box-shadow:0 0 0 2px color-mix(in srgb,var(--dsm-tone) 14%,transparent)}
-.dsm-card-main{display:flex;flex-direction:column;gap:3px;width:100%;padding:8px 10px 8px 13px;border:0;background:transparent;text-align:left;cursor:pointer}
+.dsm-card-main{display:flex;flex-direction:column;gap:4px;width:100%;padding:10px 12px 10px 15px;border:0;background:transparent;text-align:left;cursor:pointer}
 .dsm-card-top{display:flex;align-items:baseline;gap:7px;min-width:0}
 .dsm-id{flex:none;display:inline-flex;align-items:center;height:16px;padding:0 5px;border-radius:4px;background:color-mix(in srgb,var(--dsm-tone,var(--dsm-session)) 12%,transparent);color:color-mix(in srgb,var(--dsm-tone,var(--dsm-session)) 88%,var(--dsw-alias-label-primary,#000));font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:11px;line-height:16px;font-weight:600}
 .dsm-id[data-scope="global"]{--dsm-tone:var(--dsm-global)}
@@ -862,7 +819,7 @@ window.__ModuleLoader__.load({
 .dsm-card-foot,.dsm-card-tags{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:2px}
 .dsm-tag{display:inline-flex;align-items:center;height:17px;padding:0 5px;border-radius:4px;border:1px solid var(--dsm-l2);font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary,inherit)}
 .dsm-by{margin-left:auto;font-size:11px;color:var(--dsw-alias-state-warn-label,var(--dsw-alias-label-tertiary,inherit))}
-.dsm-card-open{padding:0 10px 10px 13px}
+.dsm-card-open{padding:0 12px 12px 15px}
 .dsm-body-text{color:var(--dsw-alias-label-primary,inherit);overflow-wrap:anywhere;font:var(--dsm-font-body,400 13px/19px system-ui)}
 .dsm-body-text p{margin:0 0 6px;white-space:pre-wrap}
 .dsm-body-text ul{margin:0 0 6px;padding-left:16px}
@@ -870,7 +827,7 @@ window.__ModuleLoader__.load({
 .dsm-body-text code{padding:0 4px;border-radius:4px;background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.1));font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px}
 .dsm-body-text pre{margin:0 0 6px;padding:8px;border-radius:6px;background:var(--dsw-alias-bg-base,rgba(127,127,127,.06));border:1px solid var(--dsm-l1);font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px;line-height:17px;white-space:pre-wrap}
 .dsm-meta{display:flex;flex-direction:column;gap:1px;margin-top:6px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary,inherit)}
-.dsm-actions{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;padding-top:8px;border-top:1px solid var(--dsm-l1)}
+.dsm-actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px;padding-top:9px;border-top:1px solid var(--dsm-l1)}
 .dsm-action{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 8px;border:1px solid var(--dsm-l2);border-radius:6px;background:transparent;cursor:pointer;font:var(--dsm-font-small,400 12px/17px system-ui)}
 .dsm-action:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.08))}
 .dsm-action-danger{margin-left:auto;color:var(--dsm-danger);border-color:color-mix(in srgb,var(--dsm-danger) 30%,transparent)}
@@ -886,9 +843,9 @@ window.__ModuleLoader__.load({
 .dsm-danger{border-color:transparent;background:var(--dsm-danger);color:#fff!important}
 .dsm-danger:hover:not(:disabled){opacity:.9;background:var(--dsm-danger)}
 
-.dsm-new{margin-bottom:14px}
+.dsm-new{margin-bottom:16px}
 .dsm-editor-slot{list-style:none}
-.dsm-editor{--dsm-tone:var(--dsm-session);display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid color-mix(in srgb,var(--dsm-tone) 45%,var(--dsm-l2));border-radius:8px;background:var(--dsm-layer);box-shadow:0 0 0 3px color-mix(in srgb,var(--dsm-tone) 10%,transparent);animation:dsm-in .18s ease backwards}
+.dsm-editor{--dsm-tone:var(--dsm-session);display:flex;flex-direction:column;gap:9px;padding:12px;border:1px solid color-mix(in srgb,var(--dsm-tone) 45%,var(--dsm-l2));border-radius:8px;background:var(--dsm-layer);box-shadow:0 0 0 3px color-mix(in srgb,var(--dsm-tone) 10%,transparent);animation:dsm-in .18s ease backwards}
 .dsm-editor[data-scope="global"]{--dsm-tone:var(--dsm-global)}
 .dsm-editor-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .dsm-editor-title{font:var(--dsm-font-strong,600 13px/19px system-ui)}
@@ -905,13 +862,13 @@ window.__ModuleLoader__.load({
 .dsm-editor-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px}
 .dsm-hint{margin-right:auto;font-size:11px;color:var(--dsw-alias-label-tertiary,inherit)}
 
-.dsm-activity-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;font:var(--dsm-font-small,400 12px/17px system-ui);color:var(--dsw-alias-label-tertiary,inherit)}
+.dsm-activity-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;font:var(--dsm-font-small,400 12px/17px system-ui);color:var(--dsw-alias-label-tertiary,inherit)}
 .dsm-activity-summary{min-width:0}
 .dsm-check{flex:none;display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}
-.dsm-day+.dsm-day{margin-top:12px}
-.dsm-day h3{margin:0 0 6px;font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:11px;line-height:16px;letter-spacing:.12em;text-transform:uppercase;font-weight:400;color:var(--dsw-alias-label-tertiary,inherit)}
+.dsm-day+.dsm-day{margin-top:14px}
+.dsm-day h3{margin:0 0 8px;font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:11px;line-height:16px;letter-spacing:.12em;text-transform:uppercase;font-weight:400;color:var(--dsw-alias-label-tertiary,inherit)}
 .dsm-timeline{list-style:none;margin:0;padding:0}
-.dsm-timeline>li{position:relative;display:flex;gap:8px;padding:0 0 10px}
+.dsm-timeline>li{position:relative;display:flex;gap:9px;padding:0 0 12px}
 .dsm-timeline>li:not(:last-child)::before{content:'';position:absolute;left:9.5px;top:21px;bottom:0;width:1px;background:var(--dsm-l2)}
 .dsm-tl-icon{flex:none;display:flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;border:1px solid var(--dsm-l2);background:var(--dsm-layer);color:var(--dsw-alias-label-tertiary,inherit)}
 .dsm-timeline>li[data-op="write"] .dsm-tl-icon{color:var(--dsm-ok);border-color:color-mix(in srgb,var(--dsm-ok) 40%,transparent)}
@@ -931,17 +888,9 @@ window.__ModuleLoader__.load({
 .dsm-tl-time{margin-left:auto;font-size:11px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary,inherit)}
 .dsm-tl-detail{font:var(--dsm-font-small,400 12px/17px system-ui);color:var(--dsw-alias-label-tertiary,inherit);overflow-wrap:anywhere}
 
-.dsm-agent{display:flex;flex-direction:column}
-.dsm-lead{margin:0 0 10px;color:var(--dsw-alias-label-secondary,inherit);font:var(--dsm-font-small,400 12px/18px system-ui)}
-.dsm-prompt{padding:8px 10px 10px;border:1px solid var(--dsm-l2);border-radius:8px;background:var(--dsm-layer)}
-.dsm-prompt-head{display:flex;align-items:center;justify-content:space-between}
-.dsm-prompt-size{font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:11px;color:var(--dsw-alias-label-tertiary,inherit)}
-.dsm-prompt-text{margin:0;max-height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:11.5px;line-height:16px;color:var(--dsw-alias-label-secondary,inherit);scrollbar-width:thin}
-.dsm-h{margin:16px 0 6px;font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:11px;line-height:16px;letter-spacing:.12em;text-transform:uppercase;font-weight:400;color:var(--dsw-alias-label-tertiary,inherit)}
-.dsm-tools{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-.dsm-tools li{display:flex;flex-direction:column;gap:1px;padding:6px 8px;border:1px solid var(--dsm-l1);border-radius:6px;font:var(--dsm-font-small,400 12px/17px system-ui);color:var(--dsw-alias-label-secondary,inherit)}
-.dsm-tools code{font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px;font-weight:600;color:var(--dsw-alias-label-primary,inherit)}
-.dsm-path{display:flex;align-items:center;gap:6px;min-width:0;padding:3px 0}
+.dsm-paths{--dsm-tone:var(--dsw-alias-label-tertiary,inherit);margin-bottom:12px;padding:10px 12px 8px;border:1px solid var(--dsm-l1);border-radius:8px;background:var(--dsm-layer)}
+.dsm-paths-head{display:flex;align-items:center;gap:6px;margin-bottom:2px}
+.dsm-path{display:flex;align-items:center;gap:6px;min-width:0;padding:4px 0}
 .dsm-path-label{flex:none;width:76px;font:var(--dsm-font-small,400 12px/17px system-ui);color:var(--dsw-alias-label-tertiary,inherit)}
 .dsm-path-value{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left;font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:11.5px;color:var(--dsw-alias-label-secondary,inherit)}
 

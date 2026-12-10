@@ -34,13 +34,12 @@ Each session gets a short memory index in its context: every note's id, title, t
 
 ## The Memory side card
 
-![The Memory side card: notes, activity, and agent view](docs/preview.png)
+![The Memory side card: the note list, an opened note, and the activity log with the folders memory lives in](docs/preview.png)
 
 A tab in Better Sidebar's side card (or DSH's own right sidebar):
 
 - **Notes** — this session's notes and the global notes as cards. Open one to read it in full, edit it, move it to the other scope, or delete it. **+** adds a note by hand.
-- **Activity** — everything that happened to memory in this conversation: who (agent or you) saved, edited, moved, deleted, or read which note, and when.
-- **Agent view** — the exact index the agent receives, its size against the budget, and where the files live.
+- **Activity** — everything that happened to memory in this conversation: who (agent or you) saved, edited, moved, deleted, or read which note, and when. The top of the tab records the three folders memory lives in — this session, global, and the trash — each with copy and reveal buttons.
 
 ## Files
 
