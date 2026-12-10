@@ -617,7 +617,7 @@ window.__ModuleLoader__.load({
         shown.length === 0
           ? h('p', { className: 'dsm-empty-line' }, t('activity.empty'))
           : groups.map(group => h('section', { key: group.day, className: 'dsm-day' },
-            h('h3', null, group.day),
+            h('h3', { className: 'dsm-fold-head' }, group.day),
             h('ol', { className: 'dsm-timeline' }, group.items.map((entry, index) => {
               const op = entry.op === 'list' && entry.query ? 'search' : entry.op
               const detail = activityText(entry, t)
@@ -650,13 +650,12 @@ window.__ModuleLoader__.load({
     }
 
     function PathsPanel({ data, t, onReveal }) {
-      return h('div', { className: 'dsm-paths' },
-        h('div', { className: 'dsm-paths-head' },
-          h('span', { className: 'dsm-section-mark' }, h(FolderIcon)),
-          h('span', { className: 'dsm-section-title' }, t('paths.title'))),
-        h(PathRow, { label: t('paths.session'), path: data.paths.session, t, onReveal: () => onReveal('session') }),
-        h(PathRow, { label: t('paths.global'), path: data.paths.global, t, onReveal: () => onReveal('global') }),
-        h(PathRow, { label: t('paths.trash'), path: data.paths.trash, t, onReveal: () => onReveal('trash') }))
+      return h('section', null,
+        h('h3', { className: 'dsm-fold-head' }, h(FolderIcon), t('paths.title')),
+        h('div', { className: 'dsm-paths' },
+          h(PathRow, { label: t('paths.session'), path: data.paths.session, t, onReveal: () => onReveal('session') }),
+          h(PathRow, { label: t('paths.global'), path: data.paths.global, t, onReveal: () => onReveal('global') }),
+          h(PathRow, { label: t('paths.trash'), path: data.paths.trash, t, onReveal: () => onReveal('trash') })))
     }
 
     // ---- the tab ------------------------------------------------------------------
@@ -862,11 +861,12 @@ window.__ModuleLoader__.load({
 .dsm-editor-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px}
 .dsm-hint{margin-right:auto;font-size:11px;color:var(--dsw-alias-label-tertiary,inherit)}
 
-.dsm-activity-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;font:var(--dsm-font-small,400 12px/17px system-ui);color:var(--dsw-alias-label-tertiary,inherit)}
+.dsm-activity-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:16px 0 14px;padding-top:14px;border-top:1px solid var(--dsm-l1);font:var(--dsm-font-small,400 12px/17px system-ui);color:var(--dsw-alias-label-tertiary,inherit)}
 .dsm-activity-summary{min-width:0}
 .dsm-check{flex:none;display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}
 .dsm-day+.dsm-day{margin-top:14px}
-.dsm-day h3{margin:0 0 8px;font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:11px;line-height:16px;letter-spacing:.12em;text-transform:uppercase;font-weight:400;color:var(--dsw-alias-label-tertiary,inherit)}
+.dsm-fold-head{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:11px;line-height:16px;letter-spacing:.12em;text-transform:uppercase;font-weight:400;color:var(--dsw-alias-label-tertiary,inherit)}
+.dsm-fold-head svg{flex:none;opacity:.8}
 .dsm-timeline{list-style:none;margin:0;padding:0}
 .dsm-timeline>li{position:relative;display:flex;gap:10px;padding:0 0 14px}
 .dsm-timeline>li:not(:last-child)::before{content:'';position:absolute;left:9.5px;top:21px;bottom:0;width:1px;background:var(--dsm-l2)}
@@ -888,9 +888,9 @@ window.__ModuleLoader__.load({
 .dsm-tl-time{margin-left:auto;font-size:11px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary,inherit)}
 .dsm-tl-detail{font:var(--dsm-font-small,400 12px/17px system-ui);color:var(--dsw-alias-label-tertiary,inherit);overflow-wrap:anywhere}
 
-.dsm-paths{--dsm-tone:var(--dsw-alias-label-tertiary,inherit);margin-bottom:14px;padding:12px 14px 10px;border:1px solid var(--dsm-l1);border-radius:8px;background:var(--dsm-layer)}
-.dsm-paths-head{display:flex;align-items:center;gap:6px;margin-bottom:2px}
-.dsm-path{display:flex;align-items:center;gap:6px;min-width:0;padding:4px 0}
+.dsm-paths{display:flex;flex-direction:column}
+.dsm-path{display:flex;align-items:center;gap:6px;min-width:0;padding:7px 0}
+.dsm-path+.dsm-path{border-top:1px solid var(--dsm-l1)}
 .dsm-path-label{flex:none;width:76px;font:var(--dsm-font-small,400 12px/17px system-ui);color:var(--dsw-alias-label-tertiary,inherit)}
 .dsm-path-value{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left;font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:11.5px;color:var(--dsw-alias-label-secondary,inherit)}
 
