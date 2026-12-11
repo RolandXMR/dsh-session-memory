@@ -1193,6 +1193,13 @@ window.__ModuleLoader__.load({
     // Everything both cards wear comes from the kit above. What follows is the
     // Memory card's own: the note cards, the editor, and the folders panel.
     const CSS = `${kitCss(KIT_CSS)}
+/* The card's blue, pinned rather than taken from the accent token. The session
+   scope's blue has to stay clearly apart from the workspace's green at 380px,
+   where the two meet as 12% tints: a session is a real blue, a workspace green,
+   everything violet. */
+.dsm-root{--dsm-accent:var(--dsw-static-blue-600,#2563eb)}
+[data-ds-dark-theme] .dsm-root{--dsm-accent:var(--dsw-static-blue-400,#60a5fa)}
+
 /* the counts in the header: a number and a word per scope, the words dropped
    when the card is narrow (the colours and the order still say which is which) */
 .dsm-summary{display:flex;align-items:baseline;justify-content:flex-end;gap:5px;min-width:0;overflow:hidden}
