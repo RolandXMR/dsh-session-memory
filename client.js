@@ -8,13 +8,15 @@
  * so the two read as one family.
  *
  * - Header: the Notes / Activity tabs (Activity carries the number of
- *   changes), how many session and global notes there are, New note, and
- *   refresh.
- * - Notes: this session's notes and the global notes, each a card with its
- *   id, title, tags, who changed it last, and when. A card opens in place to
- *   the full text, with Edit, Move, and Delete. New adds a note by hand.
- *   Pinned under the list are the three folders memory lives in — session,
- *   global, and deleted — each with its path, copy, and show-in-folder.
+ *   changes), how many session, workspace, and global notes there are, New
+ *   note, and refresh.
+ * - Notes: one section per scope — this session's notes, the notes of this
+ *   workspace, and the global notes — each a card with its id, title, tags,
+ *   who changed it last, and when. A card opens in place to the full text,
+ *   with Edit, a move between the three scopes, and Delete. New adds a note by
+ *   hand. Pinned under the list are the four folders memory lives in —
+ *   session, workspace, global, and deleted — each with its path, copy, and
+ *   show-in-folder.
  * - Activity: what happened to memory in this conversation — every note the
  *   agent or the person saved, edited, moved, deleted, or read — newest first
  *   and grouped by day. Tinted count tiles on top show or hide each kind, and
@@ -283,9 +285,7 @@ window.__ModuleLoader__.load({
     const DICT = {
       en: {
         'title': 'Memory',
-        'description': 'Notes the agent keeps for this session and for every session',
-        'head.session': '{count} session',
-        'head.global': '{count} global',
+        'description': 'Notes the agent keeps for this session, this workspace, and every session',
         'new': 'New note',
         'refresh': 'Refresh',
         'dismiss': 'Dismiss',
@@ -295,11 +295,15 @@ window.__ModuleLoader__.load({
         'search': 'Filter notes',
         'search.none': 'No note matches “{query}”.',
         'section.session': 'Session',
+        'section.workspace': 'Workspace',
         'section.global': 'Global',
         'section.session.hint': 'Only this conversation and its subagents see these.',
+        'section.workspace.hint': 'Every session opened in this workspace sees these.',
         'section.global.hint': 'Every session sees these.',
         'reveal': 'Show the folder',
         'empty.session': 'No session notes yet.',
+        'empty.workspace': 'No workspace notes yet.',
+        'empty.workspace.none': 'This conversation has no workspace folder to keep notes in.',
         'empty.global': 'No global notes yet.',
         'by.agent': 'by agent',
         'by.user': 'by you',
@@ -309,8 +313,7 @@ window.__ModuleLoader__.load({
         'cancel': 'Cancel',
         'save': 'Save',
         'saving': 'Saving…',
-        'move.toGlobal': 'Make global',
-        'move.toSession': 'Keep to this session',
+        'move.label': 'Move to',
         'copy': 'Copy',
         'copied': 'Copied',
         'editor.new': 'New note',
@@ -347,7 +350,7 @@ window.__ModuleLoader__.load({
         'stat.label': 'Kinds of activity',
         'stat.write.hint': 'new notes',
         'stat.edit.hint': 'changes to a note',
-        'stat.move.hint': 'notes moved between session and global',
+        'stat.move.hint': 'notes moved between the three scopes',
         'stat.delete.hint': 'notes moved to the trash folder',
         'stat.read.hint': 'notes read, listed, or searched',
         'stat.show': 'click to show',
@@ -362,12 +365,15 @@ window.__ModuleLoader__.load({
         'field.content': 'text',
         'field.tags': 'tags',
         'scope.session': 'session',
+        'scope.workspace': 'workspace',
         'scope.global': 'global',
         'scope.all': 'all',
         'day.today': 'Today',
         'day.yesterday': 'Yesterday',
         'paths.session': 'Session',
+        'paths.workspace': 'Workspace',
         'paths.global': 'Global',
+        'paths.none': 'no workspace',
         'paths.trash': 'Deleted',
         'paths.title': 'Folders',
         'paths.hint': 'Where memory is kept on disk',
@@ -376,9 +382,7 @@ window.__ModuleLoader__.load({
       },
       zh: {
         'title': '记忆',
-        'description': 'Agent 为本会话和所有会话保存的笔记',
-        'head.session': '会话 {count}',
-        'head.global': '全局 {count}',
+        'description': 'Agent 为本会话、本工作区和所有会话保存的笔记',
         'new': '新建笔记',
         'refresh': '刷新',
         'dismiss': '关闭',
@@ -388,11 +392,15 @@ window.__ModuleLoader__.load({
         'search': '筛选笔记',
         'search.none': '没有笔记匹配“{query}”。',
         'section.session': '会话',
+        'section.workspace': '工作区',
         'section.global': '全局',
         'section.session.hint': '只有本会话及其子代理能看到。',
+        'section.workspace.hint': '在本工作区打开的每个会话都能看到。',
         'section.global.hint': '所有会话都能看到。',
         'reveal': '在文件夹中显示',
         'empty.session': '还没有会话笔记。',
+        'empty.workspace': '还没有工作区笔记。',
+        'empty.workspace.none': '本会话没有工作区目录，无法存放工作区笔记。',
         'empty.global': '还没有全局笔记。',
         'by.agent': 'Agent 修改',
         'by.user': '你修改',
@@ -402,8 +410,7 @@ window.__ModuleLoader__.load({
         'cancel': '取消',
         'save': '保存',
         'saving': '保存中…',
-        'move.toGlobal': '设为全局',
-        'move.toSession': '改为仅本会话',
+        'move.label': '移到',
         'copy': '复制',
         'copied': '已复制',
         'editor.new': '新建笔记',
@@ -440,7 +447,7 @@ window.__ModuleLoader__.load({
         'stat.label': '动态类型',
         'stat.write.hint': '新保存的笔记',
         'stat.edit.hint': '对笔记的修改',
-        'stat.move.hint': '在会话和全局之间移动的笔记',
+        'stat.move.hint': '在三种范围之间移动的笔记',
         'stat.delete.hint': '移到回收文件夹的笔记',
         'stat.read.hint': '读取、列出或搜索笔记',
         'stat.show': '点击显示',
@@ -455,12 +462,15 @@ window.__ModuleLoader__.load({
         'field.content': '内容',
         'field.tags': '标签',
         'scope.session': '会话',
+        'scope.workspace': '工作区',
         'scope.global': '全局',
         'scope.all': '全部',
         'day.today': '今天',
         'day.yesterday': '昨天',
         'paths.session': '会话',
+        'paths.workspace': '工作区',
         'paths.global': '全局',
+        'paths.none': '无工作区',
         'paths.trash': '已删除',
         'paths.title': '文件夹',
         'paths.hint': '记忆在磁盘上的存放位置',
@@ -693,6 +703,7 @@ window.__ModuleLoader__.load({
     const EditIcon = () => h(Icon, { size: 13, d: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4' })
     const TrashIcon = () => h(Icon, { size: 13, d: 'M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3' })
     const GlobeIcon = ({ size = 13 }) => h(Icon, { size }, h('circle', { cx: 12, cy: 12, r: 8.5 }), h('path', { d: 'M3.5 12h17M12 3.5c2.5 2.4 3.6 5.2 3.6 8.5S14.5 18.1 12 20.5M12 3.5C9.5 5.9 8.4 8.7 8.4 12s1.1 6.1 3.6 8.5' }))
+    const CubeIcon = ({ size = 13 }) => h(Icon, { size }, h('path', { d: 'M12 3.4 20 7.7v8.6L12 20.6 4 16.3V7.7z' }), h('path', { d: 'M4 7.7 12 12l8-4.3M12 12v8.6' }))
     const ChatIcon = ({ size = 13 }) => h(Icon, { size, d: 'M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 5 5z' })
     const CopyIcon = () => h(Icon, { size: 12 }, h('rect', { x: 8, y: 8, width: 12, height: 12, rx: 2 }), h('path', { d: 'M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2' }))
     const CheckIcon = () => h(Icon, { size: 12, d: 'm5 12.5 4.5 4.5L19 7' })
@@ -711,8 +722,15 @@ window.__ModuleLoader__.load({
     /** The colour each kind of change wears, on its tile and down the timeline. */
     const OP_TONE = { write: 'ok', edit: 'accent', move: 'done', delete: 'danger' }
 
-    /** The colour of a scope: this session's notes in the accent, global notes in the done colour. */
-    const SCOPE_TONE = { session: 'accent', global: 'done' }
+    /** The three scopes, narrowest first: this conversation, its workspace, everything. */
+    const SCOPES = ['session', 'workspace', 'global']
+
+    /** The colour of each scope, and its mark: a chat, a box, a globe. */
+    const SCOPE_TONE = { session: 'accent', workspace: 'ok', global: 'done' }
+    const SCOPE_ICON = { session: ChatIcon, workspace: CubeIcon, global: GlobeIcon }
+
+    /** Where the limits of each scope live in the card's state. */
+    const SCOPE_LIMIT = { session: 'maxSessionNotes', workspace: 'maxWorkspaceNotes', global: 'maxGlobalNotes' }
 
     /** The card's own mark: a database, a solid lid over two open shelves. */
     function TabGlyph(size) {
@@ -766,10 +784,11 @@ window.__ModuleLoader__.load({
             label: t('editor.scope'),
             value: scope,
             onChange: setScope,
-            options: ['session', 'global'].map(value => ({
+            options: SCOPES.map(value => ({
               key: value,
               label: t(`scope.${value}`),
-              icon: value === 'global' ? h(GlobeIcon, { size: 11 }) : h(ChatIcon, { size: 11 }),
+              icon: h(SCOPE_ICON[value], { size: 11 }),
+              title: t(`section.${value}.hint`),
             })),
           })),
         h('label', { className: 'dsm-field' },
@@ -825,7 +844,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dsm-meta' },
             h('span', null, t('updated', { when: fullDate(note.updated) }), ' · ', by),
             note.created !== note.updated ? h('span', null, t('created', { when: fullDate(note.created) })) : null,
-            note.scope === 'global' && note.session ? h('span', null, t('from.session', { id: shortSession(note.session) })) : null),
+            note.scope !== 'session' && note.session ? h('span', null, t('from.session', { id: shortSession(note.session) })) : null),
           error === null ? null : h('p', { className: 'dsm-error' }, error),
           confirming
             ? h('div', { className: 'dsm-confirm' },
@@ -834,36 +853,50 @@ window.__ModuleLoader__.load({
                 h('button', { type: 'button', className: 'dsm-button', onClick: () => setConfirming(false) }, t('cancel')),
                 h('button', { type: 'button', className: 'dsm-button', 'data-kind': 'danger', disabled: working, onClick: () => act(() => actions.remove(note)) }, t('delete'))))
             : h('div', { className: 'dsm-actions' },
-              h('button', { type: 'button', className: 'dsm-button', 'data-size': 'small', onClick: () => actions.edit(note) }, h(EditIcon), t('edit')),
-              h('button', { type: 'button', className: 'dsm-button', 'data-size': 'small', disabled: working, onClick: () => act(() => actions.move(note, note.scope === 'global' ? 'session' : 'global')) },
-                note.scope === 'global' ? h(ChatIcon) : h(GlobeIcon), note.scope === 'global' ? t('move.toSession') : t('move.toGlobal')),
-              h('button', { type: 'button', className: 'dsm-button', 'data-size': 'small', 'data-kind': 'warning', onClick: () => setConfirming(true) }, h(TrashIcon), t('delete')))) : null)
+              h('div', { className: 'dsm-actions-row' },
+                h('button', { type: 'button', className: 'dsm-button', 'data-size': 'small', onClick: () => actions.edit(note) }, h(EditIcon), t('edit')),
+                h('button', { type: 'button', className: 'dsm-button', 'data-size': 'small', 'data-kind': 'warning', onClick: () => setConfirming(true) }, h(TrashIcon), t('delete'))),
+              h('div', { className: 'dsm-move' },
+                h('span', { className: 'dsm-move-label' }, t('move.label')),
+                h(Segment, {
+                  label: t('move.label'),
+                  value: note.scope,
+                  onChange: scope => { if (scope !== note.scope && !working) act(() => actions.move(note, scope)) },
+                  options: SCOPES.map(value => ({
+                    key: value,
+                    label: t(`scope.${value}`),
+                    icon: h(SCOPE_ICON[value], { size: 11 }),
+                    title: t(`section.${value}.hint`),
+                    disabled: working,
+                  })),
+                })))) : null)
     }
 
-    function Section({ scope, total, capacity, t, children }) {
+    function Section({ scope, total, capacity, hint, t, children }) {
       return h('section', { className: 'dsm-section', 'data-scope': scope, 'data-tone': SCOPE_TONE[scope] },
         h('header', { className: 'dsm-section-head' },
-          h('span', { className: 'dsm-section-mark' }, scope === 'global' ? h(GlobeIcon) : h(ChatIcon)),
+          h('span', { className: 'dsm-section-mark' }, h(SCOPE_ICON[scope], { size: 13 })),
           h('span', { className: 'dsm-eyebrow' }, t(`section.${scope}`)),
-          h('span', { className: 'dsm-section-count', title: t(`section.${scope}.hint`) }, `${total}/${capacity}`)),
+          h('span', { className: 'dsm-section-count', title: hint ?? t(`section.${scope}.hint`) }, `${total}/${capacity}`)),
         h('div', { className: 'dsm-meter', 'aria-hidden': true }, h('span', { style: { width: `${Math.min(100, (total / Math.max(capacity, 1)) * 100)}%` } })),
         children)
     }
 
     function NotesView({ data, query, setQuery, openId, setOpenId, editor, setEditor, now, t, actions, onReveal }) {
-      const filtered = useMemo(() => ({
-        session: data.session.filter(note => matches(note, query)),
-        global: data.global.filter(note => matches(note, query)),
-      }), [data, query])
-      const total = data.session.length + data.global.length
+      const notesOf = scope => data[scope] ?? []
+      const filtered = useMemo(() => Object.fromEntries(SCOPES.map(scope => [scope, (data[scope] ?? []).filter(note => matches(note, query))])), [data, query])
+      const total = SCOPES.reduce((sum, scope) => sum + (data[scope] ?? []).length, 0)
       const renderList = scope => {
-        if (data[scope].length === 0) return h('p', { className: 'dsm-blank' }, t(`empty.${scope}`))
+        if (notesOf(scope).length === 0) {
+          const none = scope === 'workspace' && data.workspacePath === null ? 'empty.workspace.none' : `empty.${scope}`
+          return h('p', { className: 'dsm-blank' }, t(none))
+        }
         if (filtered[scope].length === 0) return null
         return h('ul', { className: 'dsm-list' }, filtered[scope].map(note => editor?.id === note.id
           ? h('li', { key: note.id, className: 'dsm-editor-slot' }, h(Editor, { initial: note, t, limits: data.limits, onSave: actions.save, onCancel: () => setEditor(null) }))
           : h(NoteCard, { key: note.id, note, now, t, actions, open: openId === note.id, onToggle: () => setOpenId(openId === note.id ? null : note.id) })))
       }
-      const nothing = query.trim() !== '' && filtered.session.length === 0 && filtered.global.length === 0
+      const nothing = query.trim() !== '' && SCOPES.every(scope => filtered[scope].length === 0)
       return h(React.Fragment, null, h('div', { className: 'dsm-scroll' }, h('div', { className: 'dsm-notes' },
         total > 4 || query !== '' ? h('label', { className: 'dsm-search' },
           h(SearchIcon),
@@ -872,16 +905,25 @@ window.__ModuleLoader__.load({
           ? h('div', { className: 'dsm-new' }, h(Editor, { initial: editor, t, limits: data.limits, onSave: actions.save, onCancel: () => setEditor(null) }))
           : null,
         nothing ? h('p', { className: 'dsm-blank dsm-nothing' }, t('search.none', { query })) : null,
-        h(Section, { scope: 'session', total: data.session.length, capacity: data.limits.maxSessionNotes, t }, renderList('session')),
-        h(Section, { scope: 'global', total: data.global.length, capacity: data.limits.maxGlobalNotes, t }, renderList('global')))),
+        SCOPES.map(scope => h(Section, {
+          key: scope,
+          scope,
+          total: notesOf(scope).length,
+          capacity: data.limits[SCOPE_LIMIT[scope]],
+          hint: scope === 'workspace' && data.workspacePath ? `${t('section.workspace.hint')}\n${data.workspacePath}` : undefined,
+          t,
+        }, renderList(scope))))),
       h(FoldersPanel, { data, t, onReveal }))
     }
 
     /** Every lookup — reading by id, listing, searching — is one stat kind. */
     const kindOf = entry => (entry.op === 'read' || entry.op === 'list' ? 'read' : entry.op)
 
-    /** A note id carries its scope: g is global, everything else is this session. */
-    const scopeOfId = id => (String(id ?? '').startsWith('g') ? 'global' : 'session')
+    /** A note id carries its scope: w is the workspace, g is global, everything else is this session. */
+    const scopeOfId = id => {
+      const text = String(id ?? '')
+      return text.startsWith('g') ? 'global' : text.startsWith('w') ? 'workspace' : 'session'
+    }
 
     const STAT_KINDS = ['write', 'edit', 'move', 'delete', 'read']
 
@@ -960,7 +1002,7 @@ window.__ModuleLoader__.load({
         return total
       }, [entries])
       const shown = entries.filter(entry => !hidden.has(kindOf(entry)))
-      const known = new Set([...data.session, ...data.global].map(note => note.id))
+      const known = new Set(SCOPES.flatMap(scope => (data[scope] ?? []).map(note => note.id)))
       const groups = []
       for (const entry of shown) {
         const day = dayLabel(entry.at, now, t)
@@ -1010,6 +1052,12 @@ window.__ModuleLoader__.load({
 
     function PathRow({ label, path, tone, t, onReveal }) {
       const [copied, setCopied] = useState(false)
+      // A workspace folder does not exist until the conversation has one.
+      if (typeof path !== 'string' || path === '') {
+        return h('div', { className: 'dsm-path', 'data-tone': 'neutral' },
+          h('span', { className: 'dsm-path-label' }, h('span', { className: 'dsm-path-word' }, label)),
+          h('code', { className: 'dsm-path-value', 'data-missing': 'true' }, t('paths.none')))
+      }
       return h('div', { className: 'dsm-path', 'data-tone': tone },
         h('span', { className: 'dsm-path-label' }, h('span', { className: 'dsm-path-word' }, label)),
         h('code', { className: 'dsm-path-value', title: path }, h('bdi', null, path)),
@@ -1020,10 +1068,11 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * The three folders memory lives in — this session's notes, the global
-     * notes, and the deleted ones — pinned under the Notes list, each with its
-     * path, a copy button, and a button that shows the folder. The heading
-     * folds the rows away; the choice is kept across reloads.
+     * The four folders memory lives in — this session's notes, this
+     * workspace's, the global notes, and the deleted ones — pinned under the
+     * Notes list, each with its path, a copy button, and a button that shows
+     * the folder. The heading folds the rows away; the choice is kept across
+     * reloads.
      */
     function FoldersPanel({ data, t, onReveal }) {
       const [open, setOpen] = useState(() => readStored(FOLDERS_KEY) !== 'closed')
@@ -1038,6 +1087,7 @@ window.__ModuleLoader__.load({
           h(ChevronIcon)),
         open ? h('div', { className: 'dsm-paths' },
           h(PathRow, { label: t('paths.session'), path: data.paths.session, tone: 'accent', t, onReveal: () => onReveal('session') }),
+          h(PathRow, { label: t('paths.workspace'), path: data.paths.workspace ?? '', tone: 'ok', t, onReveal: () => onReveal('workspace') }),
           h(PathRow, { label: t('paths.global'), path: data.paths.global, tone: 'done', t, onReveal: () => onReveal('global') }),
           h(PathRow, { label: t('paths.trash'), path: data.paths.trash, tone: 'danger', t, onReveal: () => onReveal('trash') })) : null)
     }
@@ -1117,11 +1167,12 @@ window.__ModuleLoader__.load({
                 { key: 'activity', label: t('view.activity'), badge: changes > 0 ? String(changes) : null },
               ],
             }),
-            h('span', { className: 'dsm-summary' }, data === null ? null : [
-              h('span', { key: 'session', 'data-tone': 'accent', title: t('section.session.hint') }, t('head.session', { count: data.session.length })),
-              ' \u00b7 ',
-              h('span', { key: 'global', 'data-tone': 'done', title: t('section.global.hint') }, t('head.global', { count: data.global.length })),
-            ]),
+            h('span', { className: 'dsm-summary' }, data === null ? null : SCOPES.flatMap((scope, at) => [
+              at === 0 ? null : h('span', { key: `${scope}-sep`, className: 'dsm-sep' }, '\u00b7'),
+              h('span', { key: scope, className: 'dsm-count', 'data-tone': SCOPE_TONE[scope], title: t(`section.${scope}.hint`) },
+                h('span', { className: 'dsm-count-n' }, String((data[scope] ?? []).length)),
+                h('span', { className: 'dsm-count-word' }, t(`scope.${scope}`))),
+            ])),
             h('button', { type: 'button', className: 'dsm-icon-button', title: t('new'), 'aria-label': t('new'), disabled: data === null,
               onClick: () => { setView('notes'); setQuery(''); setOpenId(null); setEditor({ scope: 'session', title: '', content: '', tags: [] }) } }, h(PlusIcon)),
             h('button', { type: 'button', className: 'dsm-icon-button', title: t('refresh'), 'aria-label': t('refresh'), 'data-spin': spinning ? 'true' : undefined, onClick: refresh }, h(RefreshIcon))),
@@ -1142,6 +1193,14 @@ window.__ModuleLoader__.load({
     // Everything both cards wear comes from the kit above. What follows is the
     // Memory card's own: the note cards, the editor, and the folders panel.
     const CSS = `${kitCss(KIT_CSS)}
+/* the counts in the header: a number and a word per scope, the words dropped
+   when the card is narrow (the colours and the order still say which is which) */
+.dsm-summary{display:flex;align-items:baseline;justify-content:flex-end;gap:5px;min-width:0;overflow:hidden}
+.dsm-summary .dsm-sep{color:var(--dsm-ink-3)}
+.dsm-summary .dsm-count{display:inline-flex;align-items:baseline;gap:3px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dsm-summary .dsm-count-n{font-weight:600}
+/* the card itself is the container (dsm-box), so this is the card's own width */
+@container dsm-box (max-width:440px){.dsm-summary .dsm-count-word{display:none}}
 .dsm-tab-glyph{display:inline-flex;color:var(--dsm-logo,#0f9b8e)}
 [data-ds-dark-theme] .dsm-tab-glyph{color:var(--dsm-logo-dark,#3ddbc8)}
 
@@ -1182,8 +1241,13 @@ window.__ModuleLoader__.load({
 .dsm-body-text code{padding:0 4px;border-radius:4px;background:var(--dsm-hover);font-family:var(--dsm-mono);font-size:12px}
 .dsm-body-text pre{margin:0 0 6px;padding:8px;border:1px solid var(--dsm-l1);border-radius:6px;background:var(--dsm-base);font-family:var(--dsm-mono);font-size:12px;line-height:18px;white-space:pre-wrap}
 .dsm-meta{display:flex;flex-direction:column;gap:1px;margin-top:8px;font:var(--dsm-font-meta);color:var(--dsm-ink-3)}
-.dsm-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--dsm-l1)}
-.dsm-actions [data-kind="warning"]{margin-left:auto}
+.dsm-actions{display:flex;flex-direction:column;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--dsm-l1)}
+.dsm-actions-row{display:flex;flex-wrap:wrap;gap:6px}
+.dsm-actions-row [data-kind="warning"]{margin-left:auto}
+.dsm-move{display:flex;align-items:center;gap:8px;min-width:0}
+.dsm-move-label{flex:none;font:var(--dsm-font-meta);color:var(--dsm-ink-3)}
+.dsm-move .dsm-segment{min-width:0}
+.dsm-move .dsm-segment button[aria-pressed="true"]{background:color-mix(in srgb,var(--dsm-tone) 15%,transparent);color:color-mix(in srgb,var(--dsm-tone) 88%,var(--dsm-ink))}
 .dsm-confirm{display:flex;flex-direction:column;gap:8px;margin-top:10px;padding:10px;border-radius:8px;background:color-mix(in srgb,var(--dsm-danger) 7%,transparent);color:var(--dsm-danger)}
 .dsm-confirm-actions{display:flex;justify-content:flex-end;gap:6px;color:var(--dsm-ink)}
 .dsm-error{margin:6px 0 0;color:var(--dsm-danger);overflow-wrap:anywhere}
@@ -1225,9 +1289,10 @@ window.__ModuleLoader__.load({
 .dsm-folders[data-open="true"] .dsm-folders-head svg:last-child{transform:none}
 .dsm-paths{display:flex;flex-direction:column;padding-bottom:8px}
 .dsm-path{display:flex;align-items:center;gap:6px;min-width:0;height:30px;border-top:1px solid var(--dsm-l1)}
-.dsm-path-label{flex:none;display:flex;align-items:center;width:64px}
+.dsm-path-label{flex:none;display:flex;align-items:center;width:78px}
 .dsm-path-word{display:inline-flex;align-items:center;height:18px;min-width:0;max-width:100%;padding:0 5px;border-radius:4px;background:color-mix(in srgb,var(--dsm-tone,var(--dsm-ink-3)) 13%,transparent);color:color-mix(in srgb,var(--dsm-tone,var(--dsm-ink-2)) 88%,var(--dsm-ink));font:600 12px/16px var(--dsm-family);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dsm-path-value{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left;font-family:var(--dsm-mono);font-size:11.5px;color:var(--dsm-ink-2)}
+.dsm-path-value[data-missing="true"]{font-family:var(--dsm-family);font-style:italic;color:var(--dsm-ink-3)}
 `
 
     // ---- registration -----------------------------------------------------------

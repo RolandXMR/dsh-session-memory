@@ -1,6 +1,6 @@
 ---
 name: session-memory
-description: Keep memory notes with the write_memory, edit_memory, read_memory, and delete_memory tools — session notes for this conversation, global notes for every session. Use when the user asks you to remember, note, forget, or recall something, when you learn a durable fact, decision, preference, or correction worth keeping, before long work that compaction may cut, or when a memory note in your context is wrong or outdated.
+description: Keep memory notes with the write_memory, edit_memory, read_memory, and delete_memory tools — session notes for this conversation, workspace notes for every session opened in the same folder, global notes for every session. Use when the user asks you to remember, note, forget, or recall something, when you learn a durable fact, decision, preference, or correction worth keeping, before long work that compaction may cut, or when a memory note in your context is wrong or outdated.
 ---
 
 # Session memory
@@ -10,14 +10,16 @@ Memory is a set of short notes. Each note has an id, a one-line title, a body, a
 | Scope | Id | Who sees it | Put here |
 |---|---|---|---|
 | session | `s3` | this conversation only, including its subagents | the task's goal and constraints, decisions made so far, paths and commands that work, dead ends to avoid, what is left to do |
-| global | `g12` | every session, now and later | the user's stable preferences, corrections they gave you, facts about their environment and projects that will still be true next week |
+| workspace | `w7` | every session opened in this folder | how this project is built, tested, and laid out; its conventions; the gotchas of its code — anything the next session in this folder would ask again |
+| global | `g12` | every session, now and later | the user's stable preferences, corrections they gave you, facts about their environment that hold everywhere |
 
-When unsure, use **session**. Move a note to global later (`edit_memory` with `scope: "global"`) once it proves durable. Never store secrets, tokens, or passwords in either scope.
+When unsure, use **session**. Move a note up (`edit_memory` with `scope: "workspace"` or `"global"`) once it proves durable: a fact about this project belongs in its workspace, a fact about the person in global. Never store secrets, tokens, or passwords in any scope.
 
 ## When to write
 
 - The user says "remember", "note this", "from now on", or corrects you. A correction or a preference that applies beyond this task goes to **global**.
 - You reach a decision, discover a non-obvious fact (a build command, a gotcha, where something lives), or rule out an approach — and losing it would cost time later. Write it to **session**: compaction can drop the conversation, but notes stay.
+- The fact is about this project rather than this task — the test command, the file that owns the routing, a convention the repo follows — and the next session in this folder should not have to rediscover it. Write it to **workspace**.
 - Before a long stretch of work, save the goal and the constraints the user gave you.
 
 Do not write what the code, the repository, or the conversation's next turn already makes obvious, and do not log progress step by step.

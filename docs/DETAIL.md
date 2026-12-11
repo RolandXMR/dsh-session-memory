@@ -1,18 +1,21 @@
 # Session memory
 
-Memory notes for DeepSeek Harness agents, in two scopes.
+Memory notes for DeepSeek Harness agents, in three scopes.
 
 | Scope | Id | Who sees it | Stored in |
 |---|---|---|---|
 | Session | `s3` | one conversation and its subagents | `~/.dsh-session-memory/sessions/<session-id>/` |
+| Workspace | `w7` | every session opened in the same folder | `~/.dsh-session-memory/workspaces/<workspace-path>/` |
 | Global | `g12` | every session | `~/.dsh-session-memory/global/` |
+
+A workspace is the folder a session runs in, as DSH's workspace registry knows it (`/Users/me/proj` → `workspaces/Users-me-proj`). A session the registry does not list falls back to the working directory its header records; a conversation with no workspace simply has no workspace notes. A workspace note records the folder in its front matter, so a file moved by hand still says where it came from.
 
 ## Tools
 
 | Tool | Does |
 |---|---|
 | `write_memory` | Adds a note (`scope`, `title`, `content`, `tags`). Refuses a duplicate title and reports notes that look alike, so the agent merges instead of piling up restatements. |
-| `edit_memory` | Changes a note in place (`title`, `content`, `append`, `tags`) or moves it between scopes (`scope`). |
+| `edit_memory` | Changes a note in place (`title`, `content`, `append`, `tags`) or moves it to another scope (`scope`), where it gets a new id. |
 | `read_memory` | Lists notes, searches them (`query`), or reads them (`id`, several allowed; `offset` continues a long note). |
 | `delete_memory` | Moves notes to the trash folder, where a person can still restore them. |
 
@@ -20,7 +23,7 @@ The bundled **session-memory** skill tells the agent what is worth remembering, 
 
 ## What the agent sees
 
-Each session gets a short memory index in its context: every note's id, title, tags, and the start of its body, at most 3,000 characters. It is a DSH prompt *context*, recorded in the conversation only when it changes or compaction removes it — an unchanged memory costs nothing on later turns, and a change never invalidates the cached system prompt. Bodies are saved whole, with no length limit; `read_memory` returns one at a time up to `readChars` characters and says which `offset` continues a longer one.
+Each session gets a short memory index in its context: every note's id, title, tags, and the start of its body, at most 3,000 characters, in three sections — session, workspace, global — that keep at least half, a quarter, and a quarter of the budget, so a large global list can never push this session's own notes out. It is a DSH prompt *context*, recorded in the conversation only when it changes or compaction removes it — an unchanged memory costs nothing on later turns, and a change never invalidates the cached system prompt. Bodies are saved whole, with no length limit; `read_memory` returns one at a time up to `readChars` characters and says which `offset` continues a longer one.
 
 ## The Memory side card
 
@@ -28,11 +31,11 @@ Each session gets a short memory index in its context: every note's id, title, t
 
 A tab in Better Sidebar's side card (or DSH's own right sidebar):
 
-- **Notes** — this session's notes and the global notes as cards. Open one to read it in full, edit it, move it to the other scope, or delete it. **+** adds a note by hand.
-- **Folders** — pinned under the Notes list: the three folders memory lives in — this session, global, and deleted (the trash) — each with its path, a copy button, and a button that shows the folder. The heading folds the rows away, and the choice is remembered.
+- **Notes** — one section per scope, in the scope's colour: this session's notes, this workspace's, then the global notes. Open one to read it in full, edit it, move it with the segment under the card, or delete it. **+** adds a note by hand in the scope the editor shows.
+- **Folders** — pinned under the Notes list: the four folders memory lives in — this session, this workspace, global, and deleted (the trash) — each with its path, a copy button, and a button that shows the folder. The heading folds the rows away, and the choice is remembered.
 - **Activity** — everything that happened to memory in this conversation, newest first and grouped by day: who (agent or you) saved, edited, moved, deleted, or read which note, and when. A row of tinted tiles counts each kind, and a click hides or shows it (remembered; reads start hidden). The strip at the bottom counts the rows and says how many the tiles hide.
 
-The header carries the **Notes** / **Activity** tabs, the number of session and global notes, **New note**, and Refresh. The card shares its look with the Sessions card of [dsh-session-handoff](https://github.com/RolandXMR/dsh-session-handoff): the same header, tiles, timeline, chips, and bottom strip, from one block of styles and parts that both plugins carry (marked `side-card kit` in `client.js`).
+The header carries the **Notes** / **Activity** tabs, the number of session, workspace, and global notes, **New note**, and Refresh. The card shares its look with the Sessions card of [dsh-session-handoff](https://github.com/RolandXMR/dsh-session-handoff): the same header, tiles, timeline, chips, and bottom strip, from one block of styles and parts that both plugins carry (marked `side-card kit` in `client.js`).
 
 ## Files
 
@@ -40,20 +43,22 @@ One Markdown file per note, with its fields in a front-matter block:
 
 ```markdown
 ---
-id: "g4"
-title: "Answer in Chinese"
-tags: ["preference"]
+id: "w4"
+title: "Builds with pnpm -w build"
+tags: ["build"]
 created: "2026-12-10T06:20:00.000Z"
 updated: "2026-12-10T06:20:00.000Z"
 createdBy: "agent"
 updatedBy: "agent"
+session: "session-…"
+workspace: "/Users/me/proj"
 ---
 
-The user wants replies in Chinese, with code and identifiers left in English.
+The repo builds with `pnpm -w build`; npm install breaks the lockfile.
 ```
 
 Edit or add files with any editor; the card and the agent's index pick the change up. Writes are atomic, and ids are never reused.
 
 ## Configuration
 
-`home`, `maxTitleChars` (120; longer titles are refused), `readChars` (4000; how much of a body one `read_memory` call returns, 0 for all), `maxSessionNotes` (50), `maxGlobalNotes` (100), `promptChars` (3000; 0 turns the index off), `previewChars` (120), `logReads` (true). The `DSH_SESSION_MEMORY_HOME` environment variable overrides `home`.
+`home`, `maxTitleChars` (120; longer titles are refused), `readChars` (4000; how much of a body one `read_memory` call returns, 0 for all), `maxSessionNotes` (50), `maxWorkspaceNotes` (100), `maxGlobalNotes` (100), `promptChars` (3000; 0 turns the index off), `previewChars` (120), `logReads` (true). The `DSH_SESSION_MEMORY_HOME` environment variable overrides `home`.

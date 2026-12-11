@@ -1,6 +1,6 @@
 # dsh-session-memory
 
-Memory notes for DeepSeek Harness agents, in two scopes.
+Memory notes for DeepSeek Harness agents, in three scopes: this conversation, this workspace, and everything.
 
 ## Install
 
@@ -15,7 +15,10 @@ Requires DSH `>=0.2.2-rc.5 <0.3.0` and Node 22+. No runtime dependencies.
 | Scope | Id | Who sees it | Stored in |
 |---|---|---|---|
 | Session | `s3` | one conversation and its subagents | `~/.dsh-session-memory/sessions/<session-id>/` |
+| Workspace | `w7` | every session opened in the same folder | `~/.dsh-session-memory/workspaces/<workspace-path>/` |
 | Global | `g12` | every session | `~/.dsh-session-memory/global/` |
+
+A workspace is the folder a session runs in, as DSH's workspace registry knows it (`/Users/me/proj` → `workspaces/Users-me-proj`). Use it for what is true of that project — its build command, its layout, its conventions — and not for one task's details (session) or the person's own preferences (global).
 
 ## Tools
 
@@ -30,7 +33,7 @@ The bundled **session-memory** skill tells the agent what is worth remembering, 
 
 ## What the agent sees
 
-Each session gets a short memory index in its context: every note's id, title, tags, and the start of its body, at most 3,000 characters. It is a DSH prompt *context*, recorded in the conversation only when it changes or compaction removes it — an unchanged memory costs nothing on later turns, and a change never invalidates the cached system prompt. Bodies are saved whole, with no length limit; `read_memory` returns one at a time up to `readChars` characters and says which `offset` continues a longer one.
+Each session gets a short memory index in its context: every note's id, title, tags, and the start of its body, at most 3,000 characters, in three sections — session, workspace, global — that keep at least half, a quarter, and a quarter of the budget, so a large global list can never push this session's own notes out. It is a DSH prompt *context*, recorded in the conversation only when it changes or compaction removes it — an unchanged memory costs nothing on later turns, and a change never invalidates the cached system prompt. Bodies are saved whole, with no length limit; `read_memory` returns one at a time up to `readChars` characters and says which `offset` continues a longer one.
 
 ## The Memory side card
 
@@ -38,11 +41,11 @@ Each session gets a short memory index in its context: every note's id, title, t
 
 A tab in Better Sidebar's side card (or DSH's own right sidebar):
 
-- **Notes** — this session's notes and the global notes as cards. Open one to read it in full, edit it, move it to the other scope, or delete it. **+** adds a note by hand.
-- **Folders** — pinned under the Notes list: the three folders memory lives in — this session, global, and deleted (the trash) — each with its path, a copy button, and a button that shows the folder. The heading folds the rows away, and the choice is remembered.
+- **Notes** — one section per scope: this session's notes, this workspace's notes, and the global notes, as cards with the scope's colour. Open one to read it in full, edit it, move it to another scope with the segment under the card, or delete it. **+** adds a note by hand, in whichever scope you pick.
+- **Folders** — pinned under the Notes list: the four folders memory lives in — this session, this workspace, global, and deleted (the trash) — each with its path, a copy button, and a button that shows the folder. The heading folds the rows away, and the choice is remembered.
 - **Activity** — everything that happened to memory in this conversation, newest first and grouped by day: who (agent or you) saved, edited, moved, deleted, or read which note, and when. A row of tinted tiles counts each kind, and a click hides or shows it (remembered; reads start hidden). The strip at the bottom counts the rows and says how many the tiles hide.
 
-The header carries the **Notes** / **Activity** tabs, the number of session and global notes, **New note**, and Refresh. The card shares its look with the Sessions card of [dsh-session-handoff](https://github.com/RolandXMR/dsh-session-handoff): the same header, tiles, timeline, chips, and bottom strip, from one block of styles and parts that both plugins carry (marked `side-card kit` in `client.js`).
+The header carries the **Notes** / **Activity** tabs, the number of session, workspace, and global notes, **New note**, and Refresh. The card shares its look with the Sessions card of [dsh-session-handoff](https://github.com/RolandXMR/dsh-session-handoff): the same header, tiles, timeline, chips, and bottom strip, from one block of styles and parts that both plugins carry (marked `side-card kit` in `client.js`).
 
 ## Files
 
@@ -66,14 +69,16 @@ Edit or add files with any editor; the card and the agent's index pick the chang
 
 ## Configuration
 
-`home`, `maxTitleChars` (120; longer titles are refused), `readChars` (4000; how much of a body one `read_memory` call returns, 0 for all), `maxSessionNotes` (50), `maxGlobalNotes` (100), `promptChars` (3000; 0 turns the index off), `previewChars` (120), `logReads` (true). The `DSH_SESSION_MEMORY_HOME` environment variable overrides `home`.
+`home`, `maxTitleChars` (120; longer titles are refused), `readChars` (4000; how much of a body one `read_memory` call returns, 0 for all), `maxSessionNotes` (50), `maxWorkspaceNotes` (100), `maxGlobalNotes` (100), `promptChars` (3000; 0 turns the index off), `previewChars` (120), `logReads` (true). The `DSH_SESSION_MEMORY_HOME` environment variable overrides `home`.
 
 ## Design notes
 
-- **Two scopes, one id space each.** The id prefix says where a note lives, so only `write_memory` and a move name a scope.
+- **Three scopes, one id space each.** The id prefix (`s`, `w`, `g`) says where a note lives, so only `write_memory` and a move name a scope.
+- **A scope is an origin, not a name.** Every call carries `{ session, workspace }` — the conversation whose memory is shared (a subagent's is its parent's) and the folder it runs in — so no caller can reach another conversation's or another workspace's notes by passing the wrong id.
 - **Consolidate, don't pile up.** Duplicate titles are refused and look-alike notes are reported at write time — the update-or-add decision Mem0 makes, made by the agent that is already in the loop, with no extra model call.
 - **Index in context, bodies on demand.** The index/body split of Claude Code's `MEMORY.md`, with a hard character budget.
-- **Subagents share their conversation's memory.** A subagent (and a `subagent_fork` child) reads and writes the session memory of the conversation that started it. An ordinary fork starts with its own empty session memory.
+- **Subagents share their conversation's memory.** A subagent (and a `subagent_fork` child) reads and writes the session memory of the conversation that started it. An ordinary fork starts with its own empty session memory, and every session in a workspace shares that workspace's notes.
+- **The workspace is a folder, not a project file.** DSH's registry maps a session to the folder it was opened in; the notes are named after that path, so a person finds `workspaces/Users-me-proj/` without a lookup table.
 - **Deleted, not destroyed.** `delete_memory` moves files to `~/.dsh-session-memory/.trash/`.
 
 ## Develop

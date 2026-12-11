@@ -1,7 +1,8 @@
 /**
- * dsh-session-memory — memory notes for DeepSeek Harness agents, in two
- * scopes: session notes that belong to one conversation, and global notes
- * that every session sees.
+ * dsh-session-memory — memory notes for DeepSeek Harness agents, in three
+ * scopes: session notes that belong to one conversation, workspace notes that
+ * belong to every session opened in one folder, and global notes that every
+ * session sees.
  *
  * - Four tools: write_memory, edit_memory, read_memory, delete_memory.
  * - A bundled skill (`skills/session-memory/SKILL.md`) says what is worth
@@ -11,7 +12,8 @@
  * - Routes for the Memory side card (client.js).
  *
  * Notes are Markdown files under ~/.dsh-session-memory (see lib/store.js).
- * A subagent shares the memory of the conversation that started it.
+ * A subagent shares the memory of the conversation that started it, and every
+ * session in the same workspace shares the workspace's notes.
  *
  * @module dsh-session-memory
  */
@@ -21,6 +23,7 @@ import { createTools } from './lib/tools.js'
 import { renderIndex } from './lib/context.js'
 import { panelRoutes } from './lib/panel.js'
 import { registerRoutes } from './lib/routes.js'
+import { workspacePathOf } from './lib/workspace.js'
 
 export const name = 'dsh-session-memory'
 export const inject = ['tools', 'systemPrompt']
@@ -33,6 +36,7 @@ export const DEFAULTS = Object.freeze({
   // this many characters of it per call (0: no limit) and says how to read on.
   readChars: 4000,
   maxSessionNotes: 50,
+  maxWorkspaceNotes: 100,
   maxGlobalNotes: 100,
   // The memory index in the prompt: total characters (0 turns it off) and
   // characters of each note's body shown after its title.
@@ -90,8 +94,15 @@ export function apply(ctx, rawConfig) {
   const store = new MemoryStore(resolveHome(config.home), config)
   const owners = new Owners()
 
-  const ownerOf = exec => owners.ofAgent(exec?.agent)
-  for (const definition of createTools({ store, ownerOf, config })) {
+  /**
+   * The conversation whose memory a call belongs to (a subagent's is its
+   * parent's), the workspace it runs in, and the agent's own session.
+   */
+  const originOf = agent => {
+    const { owner, session } = owners.ofAgent(agent)
+    return { session: owner, agentSession: session, workspace: workspacePathOf(ctx, owner, agent) }
+  }
+  for (const definition of createTools({ store, originOf: exec => originOf(exec?.agent), config })) {
     ctx.effect(() => ctx.tools.register(definition), `session-memory: ${definition.name}`)
   }
 
@@ -102,8 +113,12 @@ export function apply(ctx, rawConfig) {
     text: context => {
       if (context?.agent === undefined) return ''
       try {
-        const { owner } = owners.ofAgent(context.agent)
-        return renderIndex(store.list('session', owner), store.list('global'), config)
+        const origin = originOf(context.agent)
+        return renderIndex({
+          session: store.list('session', origin),
+          workspace: store.list('workspace', origin),
+          global: store.list('global'),
+        }, config)
       } catch (error) {
         ctx.logger?.warn?.(`session-memory: index unavailable: ${error instanceof Error ? error.message : error}`)
         return ''
@@ -111,5 +126,12 @@ export function apply(ctx, rawConfig) {
     },
   }), 'session-memory: prompt index')
 
-  registerRoutes(ctx, panelRoutes({ store, config, ownerOfId: id => owners.ofId(id) }))
+  registerRoutes(ctx, panelRoutes({
+    store,
+    config,
+    originOfId: id => {
+      const owner = owners.ofId(id)
+      return { session: owner, workspace: workspacePathOf(ctx, owner) }
+    },
+  }))
 }
