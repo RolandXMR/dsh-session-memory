@@ -3,19 +3,26 @@
  *
  * A "Memory" tab in Better Sidebar's side card (beside Files, Tasks, and
  * Side chat), or in DSH's own right sidebar without Better Sidebar. It shows
- * the memory the current conversation can see, and how that memory is used:
+ * the memory the current conversation can see, and how that memory is used.
+ * It is built from the same kit as the Sessions card (dsh-session-handoff),
+ * so the two read as one family.
  *
+ * - Header: the Notes / Activity tabs (Activity carries the number of
+ *   changes), how many session and global notes there are, New note, and
+ *   refresh.
  * - Notes: this session's notes and the global notes, each a card with its
  *   id, title, tags, who changed it last, and when. A card opens in place to
  *   the full text, with Edit, Move, and Delete. New adds a note by hand.
  * - Activity: what happened to memory in this conversation — every note the
- *   agent or the person saved, edited, moved, deleted, or read — newest first,
- *   under a panel that records the three folders memory lives in.
+ *   agent or the person saved, edited, moved, deleted, or read — newest first
+ *   and grouped by day. Tinted count tiles on top show or hide each kind. The
+ *   strip at the bottom counts the rows and opens the three folders memory
+ *   lives in.
  *
  * Data comes from the Host routes `api/session-memory/*`, polled while the
  * tab is visible (an unchanged store answers with one fingerprint). Plain
  * React without JSX, so the bundle needs no build step; every colour is a
- * --dsw-* theme token.
+ * --dsw-* theme token and the type follows DSH's own font.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-session-memory',
@@ -24,9 +31,252 @@ window.__ModuleLoader__.load({
     const h = React.createElement
     const { useState, useEffect, useMemo, useRef, useCallback } = React
 
+    /** This card's prefix for class names and custom properties. */
+    const P = 'dsm'
+
+    // ==== side-card kit: begin ====================================================
+    //
+    // The look the Memory card (dsh-session-memory) and the Sessions card
+    // (dsh-session-handoff) share: one type scale, one set of colours, and the
+    // parts both cards are built from — the header with its view tabs, icon
+    // buttons, segments, count tiles, the day-grouped timeline, chips, quotes,
+    // the foot strip, buttons, and the empty and loading states.
+    //
+    // This block is the same text in both plugins, byte for byte. Change it in
+    // both, or the two cards drift apart again. It is copied rather than
+    // imported because each plugin ships one browser file with no build step
+    // and must work without the other installed.
+    //
+    // Class names and custom properties are written `kit-…` here and take the
+    // card's own prefix (P) when the stylesheet is built, so the two cards
+    // never touch each other's rules. A part is coloured by `data-tone`:
+    // accent, done, ok, warn, danger, or neutral.
+    //
+    // Type: body 14 for text that is read (a note), small 13 for the card's
+    // own words, meta 12 for times and counts, micro 11 for fine print.
+
+    const KIT_CSS = `
+:where(.kit-root,.kit-float){--kit-family:var(--dsw-font-family,system-ui,sans-serif);--kit-mono:var(--ds-font-family-code,ui-monospace,monospace);--kit-font-body:400 14px/20px var(--kit-family);--kit-font-strong:600 14px/20px var(--kit-family);--kit-font-small:400 13px/20px var(--kit-family);--kit-font-meta:400 12px/18px var(--kit-family);--kit-font-micro:400 11px/14px var(--kit-family);--kit-font-eyebrow:600 12px/16px var(--kit-family);--kit-ink:var(--dsw-alias-label-primary,currentColor);--kit-ink-2:var(--dsw-alias-label-secondary,color-mix(in srgb,currentColor 70%,transparent));--kit-ink-3:var(--dsw-alias-label-tertiary,color-mix(in srgb,currentColor 48%,transparent));--kit-accent:var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary,#3b82f6));--kit-done:var(--dsw-alias-state-done-primary,var(--dsw-alias-button-info-fill,#6b5cff));--kit-ok:var(--dsw-alias-state-success-primary,#1f9d55);--kit-warn:var(--dsw-alias-state-warn-primary,#d99a06);--kit-warn-ink:var(--dsw-alias-state-warn-label,var(--kit-warn));--kit-danger:var(--dsw-alias-state-error-primary,#d33);--kit-l1:var(--dsw-alias-border-l1,rgba(127,127,127,.12));--kit-l2:var(--dsw-alias-border-l2,rgba(127,127,127,.2));--kit-base:var(--dsw-alias-bg-base,#fff);--kit-layer:var(--dsw-alias-bg-layer-1,#fff);--kit-hover:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.1));--kit-gutter:16px;color:var(--kit-ink);font:var(--kit-font-small);-webkit-font-smoothing:antialiased}
+:where(.kit-root,.kit-float) :where(*,*::before,*::after){box-sizing:border-box}
+/* One element of specificity: enough to beat a page-wide rule for buttons, and
+   still under every class below. */
+:where(.kit-root,.kit-float) :is(button,input,textarea){font:inherit;color:inherit}
+:where(.kit-root,.kit-float) :focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent,var(--kit-accent));outline-offset:-1px}
+:where(.kit-root,.kit-float) [data-tone="accent"]{--kit-tone:var(--kit-accent);--kit-tone-ink:var(--kit-accent)}
+:where(.kit-root,.kit-float) [data-tone="done"]{--kit-tone:var(--kit-done);--kit-tone-ink:var(--kit-done)}
+:where(.kit-root,.kit-float) [data-tone="ok"]{--kit-tone:var(--kit-ok);--kit-tone-ink:var(--kit-ok)}
+:where(.kit-root,.kit-float) [data-tone="warn"]{--kit-tone:var(--kit-warn);--kit-tone-ink:var(--kit-warn-ink)}
+:where(.kit-root,.kit-float) [data-tone="danger"]{--kit-tone:var(--kit-danger);--kit-tone-ink:var(--kit-danger)}
+:where(.kit-root,.kit-float) [data-tone="neutral"]{--kit-tone:var(--kit-ink-3);--kit-tone-ink:var(--kit-ink-2)}
+.kit-root{flex:1;min-width:0;min-height:0;height:100%;display:flex;flex-direction:column;overflow:hidden;container-type:inline-size;container-name:kit-box}
+.kit-icon{flex:none;display:block}
+.kit-mono{font-family:var(--kit-mono);font-size:11.5px;overflow-wrap:anywhere}
+.kit-faint{margin:0;color:var(--kit-ink-3);font:var(--kit-font-meta)}
+.kit-eyebrow{font:var(--kit-font-eyebrow);color:var(--kit-ink-2)}
+.kit-pulse{flex:none;width:5px;height:5px;border-radius:50%;background:currentColor;animation:kit-pulse 1.4s ease-in-out infinite}
+
+/* the header: the view tabs, one line of status, the card's actions */
+.kit-header{flex:none;display:flex;align-items:center;gap:6px;height:40px;padding:0 8px 0 var(--kit-gutter);border-bottom:1px solid var(--kit-l1)}
+.kit-views{flex:none;align-self:stretch;display:flex;gap:16px;margin-right:8px}
+.kit-views button{position:relative;display:inline-flex;align-items:center;gap:5px;padding:0;border:0;background:transparent;color:var(--kit-ink-3);font:var(--kit-font-small);font-weight:500;white-space:nowrap;cursor:pointer}
+.kit-views button:hover{color:var(--kit-ink)}
+.kit-views button[aria-selected="true"]{color:var(--kit-ink)}
+.kit-views button[aria-selected="true"]::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px 2px 0 0;background:var(--kit-ink)}
+.kit-badge{min-width:18px;height:16px;padding:0 5px;border-radius:8px;background:var(--kit-hover);color:var(--kit-ink-2);font:var(--kit-font-micro);line-height:16px;text-align:center;font-variant-numeric:tabular-nums}
+.kit-new-dot{position:absolute;top:9px;right:-8px;width:6px;height:6px;border-radius:50%;background:var(--kit-accent)}
+.kit-summary{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;font:var(--kit-font-meta);color:var(--kit-ink-3)}
+.kit-summary[data-tone],.kit-summary [data-tone]{color:var(--kit-tone-ink)}
+.kit-icon-button{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--kit-ink-2);cursor:pointer}
+.kit-icon-button:hover:not(:disabled){background:var(--kit-hover);color:var(--kit-ink)}
+.kit-icon-button:disabled{opacity:.4;cursor:default}
+.kit-icon-button[data-size="small"]{width:22px;height:22px;border-radius:5px}
+.kit-icon-button[data-spin="true"] svg{animation:kit-spin .8s linear infinite}
+.kit-icon-button[data-done="true"]{color:var(--kit-ok)}
+.kit-icon-button[aria-expanded="true"]{background:var(--kit-hover);color:var(--kit-ink)}
+
+/* an either-or control; the words stay on one line */
+.kit-segment{flex:none;display:inline-flex;gap:1px;padding:1px;border:1px solid var(--kit-l2);border-radius:7px}
+.kit-segment button{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border:0;border-radius:5px;background:transparent;color:var(--kit-ink-3);font:var(--kit-font-meta);white-space:nowrap;cursor:pointer}
+.kit-segment button:hover:not(:disabled){color:var(--kit-ink)}
+.kit-segment button[aria-pressed="true"]{background:var(--kit-hover);color:var(--kit-ink);font-weight:500}
+.kit-segment button:disabled{opacity:.45;cursor:default}
+
+/* a line of news under the header; a tone makes it a box */
+.kit-banner{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px var(--kit-gutter) 0;color:var(--kit-ink-3);font:var(--kit-font-meta)}
+.kit-banner[data-tone]{padding:8px 12px;border-radius:8px;background:color-mix(in srgb,var(--kit-tone) 8%,transparent);color:var(--kit-tone-ink);font:var(--kit-font-small)}
+
+/* the body scrolls, unless a view pins its own parts and scrolls one of them */
+.kit-body{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.kit-body[data-pinned="true"]{overflow:hidden}
+.kit-scroll{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;padding-bottom:20px;scrollbar-width:thin}
+.kit-scroll>*{flex:none}
+.kit-scroll>.kit-empty{flex:1}
+.kit-foot{flex:none;display:flex;align-items:center;gap:8px;min-height:40px;padding:6px var(--kit-gutter);border-top:1px solid var(--kit-l1);color:var(--kit-ink-3);font:var(--kit-font-meta)}
+.kit-foot-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* nothing to show, and not yet loaded */
+.kit-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:32px 24px;text-align:center;color:var(--kit-ink-3)}
+.kit-empty p{margin:0;max-width:300px}
+.kit-empty-title{color:var(--kit-ink-2);font-weight:500}
+.kit-empty-hint{font:var(--kit-font-meta)}
+.kit-blank{margin:0;padding:12px 14px;border:1px dashed var(--kit-l2);border-radius:8px;color:var(--kit-ink-3)}
+.kit-skeleton{display:flex;flex-direction:column;gap:8px;padding:14px var(--kit-gutter)}
+.kit-skeleton span{height:56px;border-radius:8px;background:linear-gradient(90deg,var(--kit-l1),var(--kit-l2),var(--kit-l1));background-size:200% 100%;animation:kit-shimmer 1.2s ease-in-out infinite}
+
+/* buttons */
+.kit-button{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;height:26px;padding:0 10px;border:1px solid var(--kit-l2);border-radius:6px;background:transparent;font-weight:500;white-space:nowrap;cursor:pointer}
+.kit-button:hover:not(:disabled){background:var(--kit-hover)}
+.kit-button[aria-expanded="true"]{background:var(--kit-hover)}
+.kit-button:disabled{opacity:.45;cursor:default}
+.kit-button[data-size="small"]{height:24px;padding:0 8px;font-weight:400}
+.kit-button[data-kind="primary"]{border-color:transparent;background:var(--dsw-alias-button-primary-fill,var(--kit-ink));color:var(--kit-base)}
+.kit-button[data-kind="danger"]{border-color:transparent;background:var(--kit-danger);color:#fff}
+.kit-button[data-kind="primary"]:hover:not(:disabled),.kit-button[data-kind="danger"]:hover:not(:disabled){opacity:.9}
+.kit-button[data-kind="primary"]:hover:not(:disabled){background:var(--dsw-alias-button-primary-fill,var(--kit-ink))}
+.kit-button[data-kind="danger"]:hover:not(:disabled){background:var(--kit-danger)}
+.kit-button[data-kind="warning"]{border-color:color-mix(in srgb,var(--kit-danger) 30%,transparent);color:var(--kit-danger)}
+
+/* count tiles: one per kind of activity; a click hides or shows that kind */
+.kit-tiles{flex:none;display:flex;align-items:stretch;gap:5px;padding:12px var(--kit-gutter);border-bottom:1px solid var(--kit-l1)}
+.kit-tile{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:6px 7px 7px;border:1px solid color-mix(in srgb,var(--kit-tone,var(--kit-ink-3)) 34%,var(--kit-l1));border-radius:8px;background:color-mix(in srgb,var(--kit-tone,var(--kit-ink-3)) 9%,transparent);text-align:left;cursor:pointer;transition:background .12s ease,border-color .12s ease,opacity .12s ease}
+.kit-tile:hover{background:color-mix(in srgb,var(--kit-tone,var(--kit-ink-3)) 16%,transparent)}
+.kit-tile-top{display:flex;align-items:center;gap:5px;min-width:0}
+.kit-tile-top svg{flex:none;color:var(--kit-tone-ink,var(--kit-ink-3))}
+.kit-tile-count{font:var(--kit-font-strong);font-variant-numeric:tabular-nums;color:var(--kit-ink)}
+.kit-tile-label{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--kit-font-micro);color:var(--kit-ink-2)}
+.kit-tile[data-off="true"]{border-color:var(--kit-l1);background:transparent}
+.kit-tile[data-off="true"] svg{opacity:.4}
+.kit-tile[data-off="true"] :is(.kit-tile-count,.kit-tile-label){color:var(--kit-ink-3);text-decoration:line-through;text-decoration-color:color-mix(in srgb,currentColor 50%,transparent)}
+.kit-tile[data-empty="true"]{opacity:.5}
+
+/* the timeline: a sticky heading per day; each row a glyph in its tone, one
+   sentence with the time at its right, then chips and a quote */
+.kit-day{position:sticky;top:0;z-index:1;display:flex;align-items:baseline;gap:6px;margin:0;padding:12px var(--kit-gutter) 8px;background:var(--kit-base);font:var(--kit-font-eyebrow);color:var(--kit-ink-2)}
+.kit-day-count{font-weight:400;font-variant-numeric:tabular-nums;color:var(--kit-ink-3)}
+.kit-timeline{list-style:none;margin:0;padding:2px var(--kit-gutter) 4px}
+.kit-timeline>li{position:relative;display:flex;gap:10px;padding:0 0 16px}
+.kit-timeline>li:not(:last-child)::before{content:'';position:absolute;left:11.5px;top:28px;bottom:4px;width:1px;background:var(--kit-l1)}
+.kit-timeline>li[data-fresh="true"]{animation:kit-drop .38s cubic-bezier(.2,.9,.25,1.04) backwards}
+.kit-tl-icon{flex:none;display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;border:1px solid color-mix(in srgb,var(--kit-tone,var(--kit-ink-3)) 36%,var(--kit-l1));background:color-mix(in srgb,var(--kit-tone,transparent) 8%,var(--kit-base));color:var(--kit-tone-ink,var(--kit-ink-3))}
+.kit-tl-main{flex:1;min-width:0;padding-top:2px}
+.kit-tl-text{color:var(--kit-ink-2);overflow-wrap:anywhere}
+.kit-tl-text::after{content:'';display:table;clear:both}
+.kit-tl-time{float:right;margin-left:10px;font:var(--kit-font-meta);line-height:20px;font-variant-numeric:tabular-nums;color:var(--kit-ink-3);white-space:nowrap}
+.kit-tl-name{font-weight:600;color:var(--kit-ink)}
+.kit-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.kit-chip{display:inline-flex;align-items:center;gap:4px;max-width:100%;height:20px;padding:0 7px;border:1px solid var(--kit-l2);border-radius:5px;color:var(--kit-ink-2);font:var(--kit-font-meta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kit-chip.kit-mono{font-family:var(--kit-mono);font-size:11.5px}
+.kit-chip[data-tone]{border-color:color-mix(in srgb,var(--kit-tone) 40%,transparent);color:var(--kit-tone-ink)}
+.kit-chip[data-fill="true"]{background:color-mix(in srgb,var(--kit-tone,var(--kit-ink-3)) 10%,transparent)}
+.kit-chip[data-dashed="true"]{border-style:dashed}
+.kit-quote{margin-top:6px;padding-left:10px;border-left:2px solid color-mix(in srgb,var(--kit-tone,var(--kit-ink-3)) 45%,transparent);color:var(--kit-ink-2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+
+/* a narrow card keeps the numbers and drops the words */
+@container kit-box (max-width:340px){.kit-tiles{gap:4px}.kit-tile{align-items:center;padding:6px 4px}.kit-tile-label{display:none}}
+@container kit-box (max-width:300px){.kit-summary{visibility:hidden}}
+
+@keyframes kit-spin{to{transform:rotate(360deg)}}
+@keyframes kit-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes kit-shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}
+@keyframes kit-rise{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes kit-drop{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+/* Motion is decoration: every state it draws is also written in words and colour. */
+@media (prefers-reduced-motion: reduce){
+  :where(.kit-root,.kit-float),:where(.kit-root,.kit-float) :where(*,*::before,*::after){animation:none!important;transition:none!important}
+}
+`
+
+    /** A stylesheet written with `kit-` names, under this card's own prefix. */
+    const kitCss = text => text.replace(/\bkit-/gu, `${P}-`)
+
+    function readStored(key) {
+      try { return window.localStorage.getItem(key) } catch { return null }
+    }
+
+    function writeStored(key, value) {
+      try { window.localStorage.setItem(key, value) } catch { /* storage is off; the choice lasts this page */ }
+    }
+
+    /** The kinds of activity a reader has hidden, kept across reloads: [hidden, toggle]. */
+    function useHidden(key, kinds, initial = []) {
+      const [hidden, setHidden] = useState(() => {
+        try {
+          const stored = readStored(key)
+          const list = stored === null ? initial : JSON.parse(stored)
+          return new Set(Array.isArray(list) ? list.filter(kind => kinds.includes(kind)) : initial)
+        } catch { return new Set(initial) }
+      })
+      const toggle = useCallback(kind => setHidden((previous) => {
+        const next = new Set(previous)
+        if (next.has(kind)) next.delete(kind)
+        else next.add(kind)
+        writeStored(key, JSON.stringify([...next]))
+        return next
+      }), [key])
+      return [hidden, toggle]
+    }
+
+    function Icon({ size = 14, d, children, className, ...rest }) {
+      return h('svg', { className: `${P}-icon${className ? ` ${className}` : ''}`, width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, ...rest },
+        d ? h('path', { d }) : null, children)
+    }
+
+    /** The header's view switch, as underlined words: `views` is [{ key, label, title?, badge?, dot? }]. */
+    function ViewTabs({ views, value, onChange, label }) {
+      return h('div', { className: `${P}-views`, role: 'tablist', 'aria-label': label },
+        views.map(view => h('button', {
+          key: view.key,
+          type: 'button',
+          role: 'tab',
+          'aria-selected': value === view.key ? 'true' : 'false',
+          title: view.title,
+          onClick: () => onChange(view.key),
+        },
+        view.label,
+        view.badge ? h('span', { className: `${P}-badge` }, view.badge) : null,
+        view.dot ? h('span', { className: `${P}-new-dot`, 'aria-hidden': true }) : null)))
+    }
+
+    /** An either-or control: `options` is [{ key, label, title?, icon?, disabled? }]. */
+    function Segment({ options, value, onChange, label, title }) {
+      return h('div', { className: `${P}-segment`, role: 'group', 'aria-label': label, title },
+        options.map(option => h('button', {
+          key: option.key,
+          type: 'button',
+          'aria-pressed': value === option.key ? 'true' : 'false',
+          'aria-label': option.title,
+          disabled: option.disabled === true,
+          onClick: () => onChange(option.key),
+        }, option.icon ?? null, option.label)))
+    }
+
+    /** One kind of activity as a tinted tile: its glyph, its count, its name. A click hides or shows the kind. */
+    function Tile({ tone, icon, count, label, title, shown, onToggle }) {
+      return h('button', {
+        type: 'button',
+        className: `${P}-tile`,
+        'data-tone': tone,
+        'data-off': shown ? undefined : 'true',
+        'data-empty': count === 0 ? 'true' : undefined,
+        'aria-pressed': shown ? 'true' : 'false',
+        title,
+        onClick: onToggle,
+      },
+      h('span', { className: `${P}-tile-top` }, icon, h('span', { className: `${P}-tile-count` }, String(count))),
+      h('span', { className: `${P}-tile-label` }, label))
+    }
+
+    /** The heading over one day of a timeline, with how many rows it holds. */
+    function DayHead({ label, count }) {
+      return h('h3', { className: `${P}-day` }, label, h('span', { className: `${P}-day-count` }, String(count)))
+    }
+
+    // ==== side-card kit: end ======================================================
+
     const NS = 'sessionMemory'
     const TAB_ID = 'session-memory:notes'
     const POLL_MS = 2500
+    const HIDDEN_KEY = 'dsh-session-memory:activity-hidden'
 
     const DICT = {
       en: {
@@ -36,6 +286,8 @@ window.__ModuleLoader__.load({
         'head.global': '{count} global',
         'new': 'New note',
         'refresh': 'Refresh',
+        'dismiss': 'Dismiss',
+        'view.label': 'View',
         'view.notes': 'Notes',
         'view.activity': 'Activity',
         'search': 'Filter notes',
@@ -76,6 +328,7 @@ window.__ModuleLoader__.load({
         'time.hour': '{count} h ago',
         'time.day': '{count} d ago',
         'activity.empty': 'Nothing has happened to memory in this conversation yet.',
+        'activity.emptyHint': 'Each time the agent or you save, edit, move, delete, or read a note, the step is recorded here, newest first.',
         'activity.filtered': 'Every kind is hidden. Click a count above to show it again.',
         'actor.agent': 'Agent',
         'actor.user': 'You',
@@ -89,12 +342,20 @@ window.__ModuleLoader__.load({
         'stat.move': 'Moved',
         'stat.delete': 'Deleted',
         'stat.read': 'Reads',
+        'stat.label': 'Kinds of activity',
+        'stat.write.hint': 'new notes',
+        'stat.edit.hint': 'changes to a note',
+        'stat.move.hint': 'notes moved between session and global',
+        'stat.delete.hint': 'notes moved to the trash folder',
+        'stat.read.hint': 'notes read, listed, or searched',
         'stat.show': 'click to show',
         'stat.hide': 'click to hide',
+        'activity.count.one': '{count} entry',
+        'activity.count.other': '{count} entries',
+        'activity.hidden': '{count} hidden',
         'activity.notes': '{count} notes',
         'op.list': 'listed',
         'op.search': 'searched',
-        'op.fields': '({fields})',
         'field.title': 'title',
         'field.content': 'text',
         'field.tags': 'tags',
@@ -106,6 +367,8 @@ window.__ModuleLoader__.load({
         'paths.session': 'Session',
         'paths.global': 'Global',
         'paths.trash': 'Deleted',
+        'paths.toggle': 'Folders',
+        'paths.hint': 'Where memory is kept on disk',
         'error.load': 'Memory could not be read: {message}',
         'noSession': 'Open a conversation to see its memory.',
       },
@@ -116,6 +379,8 @@ window.__ModuleLoader__.load({
         'head.global': '全局 {count}',
         'new': '新建笔记',
         'refresh': '刷新',
+        'dismiss': '关闭',
+        'view.label': '视图',
         'view.notes': '笔记',
         'view.activity': '动态',
         'search': '筛选笔记',
@@ -156,6 +421,7 @@ window.__ModuleLoader__.load({
         'time.hour': '{count} 小时前',
         'time.day': '{count} 天前',
         'activity.empty': '本会话还没有任何记忆操作。',
+        'activity.emptyHint': 'Agent 或你每次保存、编辑、移动、删除或读取笔记，都会记录在这里，最新的在最上面。',
         'activity.filtered': '所有类型都被隐藏了，点上面的数字可以重新显示。',
         'actor.agent': 'Agent',
         'actor.user': '你',
@@ -169,12 +435,20 @@ window.__ModuleLoader__.load({
         'stat.move': '移动',
         'stat.delete': '删除',
         'stat.read': '读取',
+        'stat.label': '动态类型',
+        'stat.write.hint': '新保存的笔记',
+        'stat.edit.hint': '对笔记的修改',
+        'stat.move.hint': '在会话和全局之间移动的笔记',
+        'stat.delete.hint': '移到回收文件夹的笔记',
+        'stat.read.hint': '读取、列出或搜索笔记',
         'stat.show': '点击显示',
         'stat.hide': '点击隐藏',
+        'activity.count.one': '{count} 条动态',
+        'activity.count.other': '{count} 条动态',
+        'activity.hidden': '已隐藏 {count} 条',
         'activity.notes': '{count} 条',
         'op.list': '列出了',
         'op.search': '搜索了',
-        'op.fields': '（{fields}）',
         'field.title': '标题',
         'field.content': '内容',
         'field.tags': '标签',
@@ -186,6 +460,8 @@ window.__ModuleLoader__.load({
         'paths.session': '会话',
         'paths.global': '全局',
         'paths.trash': '已删除',
+        'paths.toggle': '文件夹',
+        'paths.hint': '记忆在磁盘上的存放位置',
         'error.load': '无法读取记忆：{message}',
         'noSession': '打开一个会话以查看它的记忆。',
       },
@@ -296,6 +572,11 @@ window.__ModuleLoader__.load({
       return date.toLocaleTimeString(uiLocale(), { hour: '2-digit', minute: '2-digit' })
     }
 
+    /** A row's time: how long ago within the hour, the clock time after that. */
+    function rowTime(iso, now, t) {
+      return now - timeOf(iso) < 3_600_000 ? relativeTime(iso, now, t) : clock(iso)
+    }
+
     function fullDate(iso) {
       const date = new Date(timeOf(iso))
       return date.toLocaleString(uiLocale(), { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -403,10 +684,6 @@ window.__ModuleLoader__.load({
 
     // ---- icons ------------------------------------------------------------------
 
-    function Icon({ size = 14, d, children, className, ...rest }) {
-      return h('svg', { className: `dsm-icon${className ? ` ${className}` : ''}`, width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, ...rest },
-        d ? h('path', { d }) : null, children)
-    }
     const PlusIcon = () => h(Icon, { size: 15, d: 'M12 5v14M5 12h14' })
     const RefreshIcon = () => h(Icon, { size: 14, d: 'M20 11a8 8 0 0 0-14.6-4.5M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5M20 20v-4h-4' })
     const FolderIcon = () => h(Icon, { size: 13, d: 'M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z' })
@@ -417,6 +694,7 @@ window.__ModuleLoader__.load({
     const ChatIcon = ({ size = 13 }) => h(Icon, { size, d: 'M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 5 5z' })
     const CopyIcon = () => h(Icon, { size: 12 }, h('rect', { x: 8, y: 8, width: 12, height: 12, rx: 2 }), h('path', { d: 'M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2' }))
     const CheckIcon = () => h(Icon, { size: 12, d: 'm5 12.5 4.5 4.5L19 7' })
+    const CloseIcon = () => h(Icon, { size: 12, d: 'M6 6l12 12M18 6 6 18' })
 
     const OP_ICON = {
       write: 'M12 5v14M5 12h14',
@@ -426,6 +704,12 @@ window.__ModuleLoader__.load({
       read: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
       list: 'M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01',
     }
+
+    /** The colour each kind of change wears, on its tile and down the timeline. */
+    const OP_TONE = { write: 'ok', edit: 'accent', move: 'done', delete: 'danger' }
+
+    /** The colour of a scope: this session's notes in the accent, global notes in the done colour. */
+    const SCOPE_TONE = { session: 'accent', global: 'done' }
 
     /** The card's own mark: a database, a solid lid over two open shelves. */
     function TabGlyph(size) {
@@ -472,13 +756,19 @@ window.__ModuleLoader__.load({
         if (event.key === 'Escape') { event.preventDefault(); onCancel() }
         if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); submit() }
       }
-      return h('form', { className: 'dsm-editor', 'data-scope': scope, onKeyDown, onSubmit: event => { event.preventDefault(); submit() } },
+      return h('form', { className: 'dsm-editor', 'data-scope': scope, 'data-tone': SCOPE_TONE[scope], onKeyDown, onSubmit: event => { event.preventDefault(); submit() } },
         h('div', { className: 'dsm-editor-head' },
           h('span', { className: 'dsm-editor-title' }, initial.id ? t('editor.edit', { id: initial.id }) : t('editor.new')),
-          h('div', { className: 'dsm-segment', role: 'group', 'aria-label': t('editor.scope') },
-            ['session', 'global'].map(value => h('button', {
-              key: value, type: 'button', 'aria-pressed': scope === value ? 'true' : 'false', onClick: () => setScope(value),
-            }, value === 'global' ? h(GlobeIcon, { size: 11 }) : h(ChatIcon, { size: 11 }), t(`scope.${value}`))))),
+          h(Segment, {
+            label: t('editor.scope'),
+            value: scope,
+            onChange: setScope,
+            options: ['session', 'global'].map(value => ({
+              key: value,
+              label: t(`scope.${value}`),
+              icon: value === 'global' ? h(GlobeIcon, { size: 11 }) : h(ChatIcon, { size: 11 }),
+            })),
+          })),
         h('label', { className: 'dsm-field' },
           h('span', { className: 'dsm-field-label' }, t('editor.title'),
             h('span', { className: 'dsm-counter', 'data-over': title.length > maxTitle ? 'true' : undefined }, `${title.length}/${maxTitle}`)),
@@ -492,9 +782,13 @@ window.__ModuleLoader__.load({
           h('input', { className: 'dsm-input', value: tags, placeholder: t('editor.tags.placeholder'), onChange: event => setTags(event.target.value) })),
         error === null ? null : h('p', { className: 'dsm-error' }, error),
         h('div', { className: 'dsm-editor-actions' },
-          h('span', { className: 'dsm-hint' }, '⌘↵'),
+          h('span', { className: 'dsm-faint dsm-editor-hint' }, '⌘↵'),
           h('button', { type: 'button', className: 'dsm-button', onClick: onCancel }, t('cancel')),
-          h('button', { type: 'submit', className: 'dsm-button dsm-primary', disabled: !ready }, saving ? t('saving') : t('save'))))
+          h('button', { type: 'submit', className: 'dsm-button', 'data-kind': 'primary', disabled: !ready }, saving ? t('saving') : t('save'))))
+    }
+
+    function Tags({ tags }) {
+      return tags.map(tag => h('span', { key: tag, className: 'dsm-chip' }, `#${tag}`))
     }
 
     function NoteCard({ note, open, onToggle, now, t, actions }) {
@@ -510,20 +804,21 @@ window.__ModuleLoader__.load({
         } finally { setWorking(false) }
       }
       const preview = plain(note.content)
+      const tags = note.tags ?? []
       const by = note.updatedBy === 'user' ? t('by.user') : t('by.agent')
-      return h('li', { className: 'dsm-card', 'data-note-id': note.id, 'data-scope': note.scope, 'data-open': open ? 'true' : undefined, 'data-by': note.updatedBy },
+      return h('li', { className: 'dsm-card', 'data-note-id': note.id, 'data-scope': note.scope, 'data-tone': SCOPE_TONE[note.scope], 'data-open': open ? 'true' : undefined, 'data-by': note.updatedBy },
         h('button', { type: 'button', className: 'dsm-card-main', 'aria-expanded': open ? 'true' : 'false', onClick: onToggle },
           h('span', { className: 'dsm-card-top' },
             h('span', { className: 'dsm-id' }, note.id),
             h('span', { className: 'dsm-card-title' }, note.title),
             h('span', { className: 'dsm-when', title: fullDate(note.updated) }, relativeTime(note.updated, now, t))),
           open ? null : h('span', { className: 'dsm-preview' }, preview),
-          open || (note.tags ?? []).length === 0 && note.updatedBy !== 'user' ? null : h('span', { className: 'dsm-card-foot' },
-            (note.tags ?? []).map(tag => h('span', { key: tag, className: 'dsm-tag' }, `#${tag}`)),
+          open || tags.length === 0 && note.updatedBy !== 'user' ? null : h('span', { className: 'dsm-card-foot' },
+            h(Tags, { tags }),
             note.updatedBy === 'user' ? h('span', { className: 'dsm-by' }, by) : null)),
         open ? h('div', { className: 'dsm-card-open' },
           h(NoteBody, { text: note.content }),
-          (note.tags ?? []).length === 0 ? null : h('div', { className: 'dsm-card-tags' }, note.tags.map(tag => h('span', { key: tag, className: 'dsm-tag' }, `#${tag}`))),
+          tags.length === 0 ? null : h('div', { className: 'dsm-card-tags' }, h(Tags, { tags })),
           h('div', { className: 'dsm-meta' },
             h('span', null, t('updated', { when: fullDate(note.updated) }), ' · ', by),
             note.created !== note.updated ? h('span', null, t('created', { when: fullDate(note.created) })) : null,
@@ -534,21 +829,21 @@ window.__ModuleLoader__.load({
               h('span', null, t('delete.confirm', { id: note.id })),
               h('span', { className: 'dsm-confirm-actions' },
                 h('button', { type: 'button', className: 'dsm-button', onClick: () => setConfirming(false) }, t('cancel')),
-                h('button', { type: 'button', className: 'dsm-button dsm-danger', disabled: working, onClick: () => act(() => actions.remove(note)) }, t('delete'))))
+                h('button', { type: 'button', className: 'dsm-button', 'data-kind': 'danger', disabled: working, onClick: () => act(() => actions.remove(note)) }, t('delete'))))
             : h('div', { className: 'dsm-actions' },
-              h('button', { type: 'button', className: 'dsm-action', onClick: () => actions.edit(note) }, h(EditIcon), t('edit')),
-              h('button', { type: 'button', className: 'dsm-action', disabled: working, onClick: () => act(() => actions.move(note, note.scope === 'global' ? 'session' : 'global')) },
+              h('button', { type: 'button', className: 'dsm-button', 'data-size': 'small', onClick: () => actions.edit(note) }, h(EditIcon), t('edit')),
+              h('button', { type: 'button', className: 'dsm-button', 'data-size': 'small', disabled: working, onClick: () => act(() => actions.move(note, note.scope === 'global' ? 'session' : 'global')) },
                 note.scope === 'global' ? h(ChatIcon) : h(GlobeIcon), note.scope === 'global' ? t('move.toSession') : t('move.toGlobal')),
-              h('button', { type: 'button', className: 'dsm-action dsm-action-danger', onClick: () => setConfirming(true) }, h(TrashIcon), t('delete')))) : null)
+              h('button', { type: 'button', className: 'dsm-button', 'data-size': 'small', 'data-kind': 'warning', onClick: () => setConfirming(true) }, h(TrashIcon), t('delete')))) : null)
     }
 
     function Section({ scope, total, capacity, t, children, onReveal }) {
-      return h('section', { className: 'dsm-section', 'data-scope': scope },
+      return h('section', { className: 'dsm-section', 'data-scope': scope, 'data-tone': SCOPE_TONE[scope] },
         h('header', { className: 'dsm-section-head' },
           h('span', { className: 'dsm-section-mark' }, scope === 'global' ? h(GlobeIcon) : h(ChatIcon)),
-          h('span', { className: 'dsm-section-title' }, t(`section.${scope}`)),
+          h('span', { className: 'dsm-eyebrow' }, t(`section.${scope}`)),
           h('span', { className: 'dsm-section-count', title: t(`section.${scope}.hint`) }, `${total}/${capacity}`),
-          h('button', { type: 'button', className: 'dsm-icon-button dsm-small', title: t('reveal'), 'aria-label': t('reveal'), onClick: onReveal }, h(FolderIcon))),
+          h('button', { type: 'button', className: 'dsm-icon-button', 'data-size': 'small', title: t('reveal'), 'aria-label': t('reveal'), onClick: onReveal }, h(FolderIcon))),
         h('div', { className: 'dsm-meter', 'aria-hidden': true }, h('span', { style: { width: `${Math.min(100, (total / Math.max(capacity, 1)) * 100)}%` } })),
         children)
     }
@@ -560,7 +855,7 @@ window.__ModuleLoader__.load({
       }), [data, query])
       const total = data.session.length + data.global.length
       const renderList = scope => {
-        if (data[scope].length === 0) return h('p', { className: 'dsm-empty-line' }, t(`empty.${scope}`))
+        if (data[scope].length === 0) return h('p', { className: 'dsm-blank' }, t(`empty.${scope}`))
         if (filtered[scope].length === 0) return null
         return h('ul', { className: 'dsm-list' }, filtered[scope].map(note => editor?.id === note.id
           ? h('li', { key: note.id, className: 'dsm-editor-slot' }, h(Editor, { initial: note, t, limits: data.limits, onSave: actions.save, onCancel: () => setEditor(null) }))
@@ -574,7 +869,7 @@ window.__ModuleLoader__.load({
         editor !== null && editor.id === undefined
           ? h('div', { className: 'dsm-new' }, h(Editor, { initial: editor, t, limits: data.limits, onSave: actions.save, onCancel: () => setEditor(null) }))
           : null,
-        nothing ? h('p', { className: 'dsm-empty-line' }, t('search.none', { query })) : null,
+        nothing ? h('p', { className: 'dsm-blank dsm-nothing' }, t('search.none', { query })) : null,
         h(Section, { scope: 'session', total: data.session.length, capacity: data.limits.maxSessionNotes, t, onReveal: () => onReveal('session') }, renderList('session')),
         h(Section, { scope: 'global', total: data.global.length, capacity: data.limits.maxGlobalNotes, t, onReveal: () => onReveal('global') }, renderList('global')))
     }
@@ -587,78 +882,81 @@ window.__ModuleLoader__.load({
 
     const STAT_KINDS = ['write', 'edit', 'move', 'delete', 'read']
 
-    /** One kind of the ledger: a tinted tile that also filters that kind. */
-    function StatChip({ kind, count, shown, onToggle, t }) {
-      return h('button', {
-        type: 'button',
-        className: 'dsm-stat',
-        'data-kind': kind,
-        'data-off': shown ? undefined : 'true',
-        'data-empty': count === 0 ? 'true' : undefined,
-        'aria-pressed': shown ? 'true' : 'false',
-        title: `${t(`stat.${kind}`)} \u2014 ${t(shown ? 'stat.hide' : 'stat.show')}`,
-        onClick: () => onToggle(kind),
-      },
-      h('span', { className: 'dsm-stat-top' },
-        h(Icon, { size: 11, d: OP_ICON[kind] }),
-        h('span', { className: 'dsm-stat-count' }, String(count))),
-      h('span', { className: 'dsm-stat-label' }, t(`stat.${kind}`)))
-    }
-
-    /** A note id (and title) that opens the note, or a struck-through badge when the note is gone. */
+    /**
+     * A note named in a row: its id and its title. It opens the note while the
+     * note exists, and is struck through once the note is gone.
+     */
     function NoteLink({ id, title, live, onPick }) {
-      const badge = h('span', { className: 'dsm-id', 'data-scope': scopeOfId(id), 'data-dead': live ? undefined : 'true' }, id)
-      if (title === undefined && !live) return badge
-      return h('button', { type: 'button', className: 'dsm-tl-note', disabled: !live, onClick: () => onPick(id) }, badge, title)
+      const badge = h('span', { className: 'dsm-id', 'data-tone': SCOPE_TONE[scopeOfId(id)], 'data-dead': live ? undefined : 'true' }, id)
+      const words = title ? [' ', h('span', { key: 'title', className: 'dsm-tl-title' }, title)] : []
+      if (!live) return h('span', { className: 'dsm-tl-note', 'data-dead': 'true' }, badge, ...words)
+      // A span, not a button: a button is laid out as one unbreakable box, so a
+      // long title would jump to the next line whole instead of wrapping.
+      return h('span', {
+        role: 'button',
+        tabIndex: 0,
+        className: 'dsm-tl-note',
+        onClick: () => onPick(id),
+        onKeyDown: (event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return
+          event.preventDefault()
+          onPick(id)
+        },
+      }, badge, ...words)
     }
 
-    /** What a row names after its verb: note ids for a change, chips for a lookup. */
-    function entryChips(entry, t, known, onPick) {
+    /**
+     * What a row names after its verb, and the chips under the sentence: the
+     * notes for a change or a read, the fields for an edit, the query and the
+     * count for a lookup.
+     */
+    function entryParts(entry, t, known, onPick) {
       if (entry.op === 'read') {
         const ids = Array.isArray(entry.ids) ? entry.ids : []
         const head = ids.slice(0, 4)
-        return [
-          ...head.map(id => h(NoteLink, { key: id, id, live: known.has(id), onPick })),
-          ids.length > head.length ? h('span', { key: 'more', className: 'dsm-tl-more' }, `+${ids.length - head.length}`) : null,
-        ]
+        return {
+          objects: [
+            ...head.map(id => h(NoteLink, { key: id, id, live: known.has(id), onPick })),
+            ...(ids.length > head.length ? [h('span', { key: 'more', className: 'dsm-tl-more' }, `+${ids.length - head.length}`)] : []),
+          ],
+          chips: [],
+        }
       }
       if (entry.op === 'list') {
-        return [
-          h('span', { key: 'q', className: 'dsm-tl-chip' }, entry.query ? `\u201c${entry.query}\u201d` : t(`scope.${entry.scope ?? 'all'}`)),
-          h('span', { key: 'n', className: 'dsm-tl-count' }, t('activity.notes', { count: entry.count ?? 0 })),
-        ]
+        return {
+          objects: [],
+          chips: [
+            entry.query ? { key: 'query', text: `\u201c${entry.query}\u201d`, mono: true } : { key: 'scope', text: t(`scope.${entry.scope ?? 'all'}`) },
+            { key: 'count', text: t('activity.notes', { count: entry.count ?? 0 }) },
+          ],
+        }
       }
       const id = String(entry.id ?? '?')
       const target = h(NoteLink, { key: 'id', id, title: entry.title ?? '', live: known.has(id) && entry.op !== 'delete', onPick })
       if (entry.op === 'move') {
-        return [
-          h(NoteLink, { key: 'from', id: String(entry.from ?? '?'), live: false }),
-          h('span', { key: 'arrow', className: 'dsm-tl-arrow' }, '\u2192'),
-          target,
-        ]
+        return {
+          objects: [h(NoteLink, { key: 'from', id: String(entry.from ?? '?'), live: false }), h('span', { key: 'arrow', className: 'dsm-tl-more' }, '\u2192'), target],
+          chips: [],
+        }
       }
-      return [
-        target,
-        entry.op === 'edit' && Array.isArray(entry.fields) && entry.fields.length > 0
-          ? h('span', { key: 'fields', className: 'dsm-tl-fields' }, t('op.fields', { fields: entry.fields.map(field => t(`field.${field}`)).join(', ') }))
-          : null,
-      ]
+      const fields = entry.op === 'edit' && Array.isArray(entry.fields) ? entry.fields : []
+      return { objects: [target], chips: fields.map(field => ({ key: field, text: t(`field.${field}`) })) }
     }
 
+    /**
+     * The Activity view: what happened to memory in this conversation, newest
+     * first and grouped by day, under one count tile per kind of change. The
+     * strip at the bottom counts the rows and opens the folders memory lives in.
+     */
     function ActivityView({ data, now, t, onPick, onReveal }) {
-      const [hidden, setHidden] = useState(() => new Set(['read']))
+      const [hidden, toggle] = useHidden(HIDDEN_KEY, STAT_KINDS, ['read'])
+      const [folders, setFolders] = useState(false)
       const entries = data.activity ?? []
       const counts = useMemo(() => {
         const total = { write: 0, edit: 0, move: 0, delete: 0, read: 0 }
         for (const entry of entries) total[kindOf(entry)] += 1
         return total
       }, [entries])
-      const toggle = kind => setHidden((previous) => {
-        const next = new Set(previous)
-        if (next.has(kind)) next.delete(kind)
-        else next.add(kind)
-        return next
-      })
       const shown = entries.filter(entry => !hidden.has(kindOf(entry)))
       const known = new Set([...data.session, ...data.global].map(note => note.id))
       const groups = []
@@ -667,29 +965,48 @@ window.__ModuleLoader__.load({
         if (groups.length === 0 || groups[groups.length - 1].day !== day) groups.push({ day, items: [] })
         groups[groups.length - 1].items.push(entry)
       }
-      return h('div', { className: 'dsm-activity' },
-        h(PathsPanel, { data, t, onReveal }),
-        h('div', { className: 'dsm-activity-bar' }, STAT_KINDS.map(kind => h(StatChip, {
-          key: kind,
-          kind,
-          count: counts[kind],
-          shown: !hidden.has(kind),
-          onToggle: toggle,
-          t,
-        }))),
-        shown.length === 0
-          ? h('p', { className: 'dsm-empty-line' }, t(entries.length === 0 ? 'activity.empty' : 'activity.filtered'))
-          : groups.map(group => h('section', { key: group.day, className: 'dsm-day' },
-            h('h3', { className: 'dsm-fold-head' }, group.day),
-            h('ol', { className: 'dsm-timeline' }, group.items.map((entry, index) => h('li', {
-              key: `${entry.at}-${index}`, 'data-op': entry.op, 'data-actor': entry.actor,
-            },
-            h('span', { className: 'dsm-tl-icon' }, h(Icon, { size: 11, d: OP_ICON[entry.op] ?? OP_ICON.list })),
-            h('div', { className: 'dsm-tl-line' },
-              h('span', { className: 'dsm-tl-actor' }, t(`actor.${entry.actor === 'user' ? 'user' : 'agent'}`)),
-              h('span', { className: 'dsm-tl-op' }, t(`op.${entry.op !== 'list' ? entry.op : entry.query ? 'search' : 'list'}`)),
-              ...entryChips(entry, t, known, onPick),
-              h('span', { className: 'dsm-tl-time', title: fullDate(entry.at) }, clock(entry.at)))))))))
+      return h(React.Fragment, null,
+        entries.length === 0 ? null : h('div', { className: 'dsm-tiles', role: 'group', 'aria-label': t('stat.label') },
+          STAT_KINDS.map(kind => h(Tile, {
+            key: kind,
+            tone: OP_TONE[kind] ?? 'neutral',
+            icon: h(Icon, { size: 12, d: OP_ICON[kind] }),
+            count: counts[kind],
+            label: t(`stat.${kind}`),
+            title: `${t(`stat.${kind}`)} \u2014 ${t(`stat.${kind}.hint`)} \u00b7 ${t(hidden.has(kind) ? 'stat.show' : 'stat.hide')}`,
+            shown: !hidden.has(kind),
+            onToggle: () => toggle(kind),
+          }))),
+        h('div', { className: 'dsm-scroll' },
+          entries.length === 0
+            ? h('div', { className: 'dsm-empty' }, TabGlyph(28), h('p', { className: 'dsm-empty-title' }, t('activity.empty')), h('p', { className: 'dsm-empty-hint' }, t('activity.emptyHint')))
+            : shown.length === 0
+              ? h('p', { className: 'dsm-blank dsm-filtered' }, t('activity.filtered'))
+              : groups.map(group => h('section', { key: group.day },
+                h(DayHead, { label: group.day, count: group.items.length }),
+                h('ol', { className: 'dsm-timeline' }, group.items.map((entry, index) => {
+                  const { objects, chips } = entryParts(entry, t, known, onPick)
+                  return h('li', { key: `${entry.at}-${index}`, 'data-op': entry.op, 'data-tone': OP_TONE[entry.op], 'data-actor': entry.actor },
+                    h('span', { className: 'dsm-tl-icon' }, h(Icon, { size: 12, d: OP_ICON[entry.op] ?? OP_ICON.list })),
+                    h('div', { className: 'dsm-tl-main' },
+                      h('div', { className: 'dsm-tl-text' },
+                        h('time', { className: 'dsm-tl-time', dateTime: entry.at, title: fullDate(entry.at) }, rowTime(entry.at, now, t)),
+                        h('span', { className: 'dsm-tl-name' }, t(`actor.${entry.actor === 'user' ? 'user' : 'agent'}`)),
+                        ' ',
+                        t(`op.${entry.op !== 'list' ? entry.op : entry.query ? 'search' : 'list'}`),
+                        ...objects.flatMap((node, at) => [' ', h(React.Fragment, { key: `o${at}` }, node)])),
+                      chips.length === 0 ? null : h('div', { className: 'dsm-chips' }, chips.map(chip => h('span', {
+                        key: chip.key,
+                        className: `dsm-chip${chip.mono ? ' dsm-mono' : ''}`,
+                      }, chip.text)))))
+                }))))),
+        folders ? h(PathsPanel, { data, t, onReveal }) : null,
+        h('div', { className: 'dsm-foot' },
+          h('span', { className: 'dsm-foot-text' },
+            t(shown.length === 1 ? 'activity.count.one' : 'activity.count.other', { count: shown.length }),
+            entries.length > shown.length ? ` \u00b7 ${t('activity.hidden', { count: entries.length - shown.length })}` : null),
+          h('button', { type: 'button', className: 'dsm-button', 'data-size': 'small', 'aria-expanded': folders ? 'true' : 'false', title: t('paths.hint'), onClick: () => setFolders(open => !open) },
+            h(FolderIcon), t('paths.toggle'))))
     }
 
     function PathRow({ label, path, t, onReveal }) {
@@ -697,18 +1014,18 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'dsm-path' },
         h('span', { className: 'dsm-path-label' }, label),
         h('code', { className: 'dsm-path-value', title: path }, h('bdi', null, path)),
-        h('button', { type: 'button', className: 'dsm-icon-button dsm-small', title: copied ? t('copied') : t('copy'), 'aria-label': t('copy'),
-          'data-copied': copied ? 'true' : undefined,
+        h('button', { type: 'button', className: 'dsm-icon-button', 'data-size': 'small', title: copied ? t('copied') : t('copy'), 'aria-label': t('copy'),
+          'data-done': copied ? 'true' : undefined,
           onClick: async () => { if (await copyText(path)) { setCopied(true); setTimeout(() => setCopied(false), 1200) } } }, copied ? h(CheckIcon) : h(CopyIcon)),
-        onReveal ? h('button', { type: 'button', className: 'dsm-icon-button dsm-small', title: t('reveal'), 'aria-label': t('reveal'), onClick: onReveal }, h(FolderIcon)) : null)
+        onReveal ? h('button', { type: 'button', className: 'dsm-icon-button', 'data-size': 'small', title: t('reveal'), 'aria-label': t('reveal'), onClick: onReveal }, h(FolderIcon)) : null)
     }
 
+    /** The three folders memory lives in, opened from the Activity view's bottom strip. */
     function PathsPanel({ data, t, onReveal }) {
-      return h('section', null,
-        h('div', { className: 'dsm-paths' },
-          h(PathRow, { label: t('paths.session'), path: data.paths.session, t, onReveal: () => onReveal('session') }),
-          h(PathRow, { label: t('paths.global'), path: data.paths.global, t, onReveal: () => onReveal('global') }),
-          h(PathRow, { label: t('paths.trash'), path: data.paths.trash, t, onReveal: () => onReveal('trash') })))
+      return h('div', { className: 'dsm-paths' },
+        h(PathRow, { label: t('paths.session'), path: data.paths.session, t, onReveal: () => onReveal('session') }),
+        h(PathRow, { label: t('paths.global'), path: data.paths.global, t, onReveal: () => onReveal('global') }),
+        h(PathRow, { label: t('paths.trash'), path: data.paths.trash, t, onReveal: () => onReveal('trash') }))
     }
 
     // ---- the tab ------------------------------------------------------------------
@@ -764,7 +1081,7 @@ window.__ModuleLoader__.load({
         }, [])
 
         if (typeof sessionId !== 'string' || sessionId === '') {
-          return h('div', { className: 'dsm-root' }, h('div', { className: 'dsm-empty' }, TabGlyph(28), h('p', null, t('noSession'))))
+          return h('div', { className: 'dsm-root' }, h('div', { className: 'dsm-empty' }, TabGlyph(28), h('p', { className: 'dsm-empty-title' }, t('noSession'))))
         }
         const data = memory.data
         // The tab badge counts changes to memory, not lookups.
@@ -773,27 +1090,33 @@ window.__ModuleLoader__.load({
           setSpinning(true)
           memory.reload().finally(() => setTimeout(() => setSpinning(false), 400))
         }
+        // The side card's tab already says "Memory", so the header's first
+        // place goes to the two ways of reading it, then how much there is.
         return h('div', { className: 'dsm-root' },
           h('div', { className: 'dsm-header' },
-            h('span', { className: 'dsm-heading' },
-              h('span', { className: 'dsm-title' }, t('title')),
-              data === null ? null : h('span', { className: 'dsm-counts' },
-                h('span', { 'data-scope': 'session' }, t('head.session', { count: data.session.length })),
-                h('span', { className: 'dsm-dot-sep' }, '·'),
-                h('span', { 'data-scope': 'global' }, t('head.global', { count: data.global.length })))),
+            h(ViewTabs, {
+              label: t('view.label'),
+              value: view,
+              onChange: setView,
+              views: [
+                { key: 'notes', label: t('view.notes') },
+                { key: 'activity', label: t('view.activity'), badge: changes > 0 ? String(changes) : null },
+              ],
+            }),
+            h('span', { className: 'dsm-summary' }, data === null ? null : [
+              h('span', { key: 'session', 'data-tone': 'accent', title: t('section.session.hint') }, t('head.session', { count: data.session.length })),
+              ' \u00b7 ',
+              h('span', { key: 'global', 'data-tone': 'done', title: t('section.global.hint') }, t('head.global', { count: data.global.length })),
+            ]),
             h('button', { type: 'button', className: 'dsm-icon-button', title: t('new'), 'aria-label': t('new'), disabled: data === null,
               onClick: () => { setView('notes'); setQuery(''); setOpenId(null); setEditor({ scope: 'session', title: '', content: '', tags: [] }) } }, h(PlusIcon)),
             h('button', { type: 'button', className: 'dsm-icon-button', title: t('refresh'), 'aria-label': t('refresh'), 'data-spin': spinning ? 'true' : undefined, onClick: refresh }, h(RefreshIcon))),
-          h('div', { className: 'dsm-tabs', role: 'tablist' },
-            ['notes', 'activity'].map(key => h('button', {
-              key, type: 'button', role: 'tab', 'aria-selected': view === key ? 'true' : 'false', onClick: () => setView(key),
-            }, t(`view.${key}`), key === 'activity' && changes > 0 ? h('span', { className: 'dsm-tab-count' }, changes) : null))),
-          memory.error === null && actionError === null ? null : h('div', { className: 'dsm-banner', 'data-tone': 'error' },
+          memory.error === null && actionError === null ? null : h('div', { className: 'dsm-banner', 'data-tone': 'danger', role: 'alert' },
             h('span', null, t('error.load', { message: actionError ?? memory.error })),
-            actionError === null ? null : h('button', { type: 'button', className: 'dsm-link', onClick: () => setActionError(null) }, '×')),
-          h('div', { className: 'dsm-body', ref: bodyRef },
+            actionError === null ? null : h('button', { type: 'button', className: 'dsm-icon-button', 'data-size': 'small', title: t('dismiss'), 'aria-label': t('dismiss'), onClick: () => setActionError(null) }, h(CloseIcon))),
+          h('div', { className: 'dsm-body', 'data-pinned': data !== null && view === 'activity' ? 'true' : undefined, ref: bodyRef },
             data === null
-              ? (memory.error === null ? h('div', { className: 'dsm-skeleton' }, [0, 1, 2].map(index => h('span', { key: index }))) : null)
+              ? (memory.error === null ? h('div', { className: 'dsm-skeleton', role: 'status' }, [0, 1, 2].map(index => h('span', { key: index }))) : null)
               : view === 'notes'
                 ? h(NotesView, { data, query, setQuery, openId, setOpenId, editor, setEditor, now, t, actions, onReveal: reveal })
                 : h(ActivityView, { data, now, t, onPick: pick, onReveal: reveal })))
@@ -802,171 +1125,88 @@ window.__ModuleLoader__.load({
 
     // ---- styles -----------------------------------------------------------------
 
-    const CSS = `
-.dsm-root{--dsm-font-small:400 13px/18px system-ui;--dsm-font-body:400 14px/20px system-ui;--dsm-font-strong:600 14px/20px system-ui;--dsm-session:var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary,#3b82f6));--dsm-global:var(--dsw-alias-state-done-primary,var(--dsw-alias-button-info-fill,#7c5cff));--dsm-danger:var(--dsw-alias-state-error-primary,#d33);--dsm-ok:var(--dsw-alias-state-success-primary,#1f9d55);--dsm-l1:var(--dsw-alias-border-l1,rgba(127,127,127,.12));--dsm-l2:var(--dsw-alias-border-l2,rgba(127,127,127,.2));--dsm-layer:var(--dsw-alias-bg-layer-1,#fff);flex:1;min-width:0;min-height:0;height:100%;display:flex;flex-direction:column;overflow:hidden;color:var(--dsw-alias-label-primary,inherit);font:var(--dsm-font-body,400 14px/20px system-ui);-webkit-font-smoothing:antialiased}
-.dsm-root *,.dsm-root *::before,.dsm-root *::after{box-sizing:border-box}
-.dsm-root button,.dsm-root input,.dsm-root textarea{font:inherit;color:inherit}
-.dsm-root :focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent,var(--dsm-session));outline-offset:-1px}
-.dsm-icon{flex:none;display:block}
+    // Everything both cards wear comes from the kit above. What follows is the
+    // Memory card's own: the note cards, the editor, and the folders panel.
+    const CSS = `${kitCss(KIT_CSS)}
 .dsm-tab-glyph{display:inline-flex;color:var(--dsm-logo,#0f9b8e)}
 [data-ds-dark-theme] .dsm-tab-glyph{color:var(--dsm-logo-dark,#3ddbc8)}
 
-.dsm-header{flex:none;display:flex;align-items:center;gap:4px;height:40px;padding:0 10px 0 18px;border-bottom:1px solid var(--dsm-l1)}
-.dsm-heading{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;overflow:hidden;white-space:nowrap}
-.dsm-title{flex:none;font:var(--dsm-font-strong,600 14px/20px system-ui)}
-.dsm-counts{min-width:0;display:inline-flex;gap:5px;overflow:hidden;text-overflow:ellipsis;font:var(--dsm-font-small,400 13px/18px system-ui);color:var(--dsw-alias-label-tertiary,inherit)}
-.dsm-counts [data-scope="session"]{color:color-mix(in srgb,var(--dsm-session) 85%,var(--dsw-alias-label-secondary,#666))}
-.dsm-counts [data-scope="global"]{color:color-mix(in srgb,var(--dsm-global) 85%,var(--dsw-alias-label-secondary,#666))}
-.dsm-icon-button{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary,inherit);cursor:pointer}
-.dsm-icon-button:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.1));color:var(--dsw-alias-label-primary,inherit)}
-.dsm-icon-button:disabled{opacity:.4;cursor:default}
-.dsm-icon-button.dsm-small{width:22px;height:22px;border-radius:5px}
-.dsm-icon-button[data-spin="true"] svg{animation:dsm-spin .8s linear infinite}
-.dsm-icon-button[data-copied="true"]{color:var(--dsm-ok)}
-
-.dsm-tabs{flex:none;display:flex;gap:2px;padding:8px 18px 0;border-bottom:1px solid var(--dsm-l1)}
-.dsm-tabs button{position:relative;display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 8px;border:0;background:transparent;color:var(--dsw-alias-label-tertiary,inherit);cursor:pointer;font:var(--dsm-font-small,400 13px/18px system-ui);font-weight:500}
-.dsm-tabs button:hover{color:var(--dsw-alias-label-primary,inherit)}
-.dsm-tabs button[aria-selected="true"]{color:var(--dsw-alias-label-primary,inherit)}
-.dsm-tabs button[aria-selected="true"]::after{content:'';position:absolute;left:6px;right:6px;bottom:-1px;height:2px;border-radius:2px;background:var(--dsw-alias-label-primary,currentColor)}
-.dsm-tab-count{min-width:17px;height:17px;padding:0 4px;border-radius:8px;background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12));font-size:12px;line-height:17px;text-align:center;font-variant-numeric:tabular-nums}
-
-.dsm-banner{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 18px 0;padding:8px 12px;border-radius:6px;color:var(--dsm-danger);background:color-mix(in srgb,var(--dsm-danger) 8%,transparent);font:var(--dsm-font-small,400 13px/18px system-ui)}
-.dsm-link{padding:0 4px;border:0;background:transparent;cursor:pointer}
-.dsm-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:18px 18px 48px;scrollbar-width:thin}
-
-.dsm-skeleton{display:flex;flex-direction:column;gap:8px}
-.dsm-skeleton span{height:58px;border-radius:8px;background:linear-gradient(90deg,var(--dsm-l1),var(--dsm-l2),var(--dsm-l1));background-size:200% 100%;animation:dsm-shimmer 1.2s ease-in-out infinite}
-.dsm-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:28px;text-align:center;color:var(--dsw-alias-label-tertiary,inherit)}
-.dsm-empty p{margin:0}
-.dsm-empty-line{margin:4px 0 6px;padding:14px 16px;border:1px dashed var(--dsm-l2);border-radius:8px;color:var(--dsw-alias-label-tertiary,inherit);font:var(--dsm-font-small,400 13px/18px system-ui)}
-
-.dsm-search{display:flex;align-items:center;gap:6px;height:32px;margin-bottom:14px;padding:0 12px;border:1px solid var(--dsm-l2);border-radius:6px;color:var(--dsw-alias-label-tertiary,inherit)}
-.dsm-search:focus-within{border-color:color-mix(in srgb,var(--dsm-session) 50%,var(--dsm-l2))}
-.dsm-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--dsw-alias-label-primary,inherit)}
-
-.dsm-section+.dsm-section{margin-top:26px}
+/* notes: a search field, then one section per scope */
+.dsm-notes{padding:14px var(--dsm-gutter) 40px}
+.dsm-search{display:flex;align-items:center;gap:6px;height:32px;margin-bottom:14px;padding:0 10px;border:1px solid var(--dsm-l2);border-radius:8px;color:var(--dsm-ink-3)}
+.dsm-search:focus-within{border-color:color-mix(in srgb,var(--dsm-accent) 50%,var(--dsm-l2))}
+.dsm-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--dsm-ink)}
+.dsm-nothing{margin-bottom:14px}
+.dsm-section+.dsm-section{margin-top:24px}
 .dsm-section-head{display:flex;align-items:center;gap:6px;height:22px}
-.dsm-section-mark{display:inline-flex;color:var(--dsm-tone)}
-.dsm-section[data-scope="session"]{--dsm-tone:var(--dsm-session)}
-.dsm-section[data-scope="global"]{--dsm-tone:var(--dsm-global)}
-.dsm-section-title{font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px;line-height:17px;letter-spacing:.12em;text-transform:uppercase;color:var(--dsw-alias-label-secondary,inherit)}
-.dsm-section-count{margin-left:auto;font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary,inherit);cursor:help}
-.dsm-meter{height:2px;margin:3px 0 8px;border-radius:2px;background:var(--dsm-l1);overflow:hidden}
-.dsm-meter span{display:block;height:100%;border-radius:2px;background:color-mix(in srgb,var(--dsm-tone,var(--dsm-session)) 70%,transparent);transition:width .3s ease}
+.dsm-section-mark{display:inline-flex;color:var(--dsm-tone-ink)}
+.dsm-section-count{margin-left:auto;font:var(--dsm-font-meta);font-variant-numeric:tabular-nums;color:var(--dsm-ink-3);cursor:help}
+.dsm-meter{height:2px;margin:4px 0 10px;border-radius:2px;background:var(--dsm-l1);overflow:hidden}
+.dsm-meter span{display:block;height:100%;border-radius:2px;background:color-mix(in srgb,var(--dsm-tone) 70%,transparent);transition:width .3s ease}
 
-.dsm-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
-.dsm-card{--dsm-tone:var(--dsm-session);position:relative;border:1px solid var(--dsm-l2);border-radius:8px;background:var(--dsm-layer);overflow:hidden;transition:border-color .15s ease,box-shadow .15s ease;animation:dsm-in .22s cubic-bezier(.2,.9,.25,1.04) backwards}
-.dsm-card[data-scope="global"]{--dsm-tone:var(--dsm-global)}
+/* a note: its id in the scope's colour, its title, the start of its text */
+.dsm-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.dsm-card{position:relative;border:1px solid var(--dsm-l2);border-radius:8px;background:var(--dsm-layer);overflow:hidden;transition:border-color .15s ease,box-shadow .15s ease;animation:dsm-rise .22s cubic-bezier(.2,.9,.25,1.04) backwards}
 .dsm-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:color-mix(in srgb,var(--dsm-tone) 70%,transparent)}
 .dsm-card:hover{border-color:color-mix(in srgb,var(--dsm-tone) 40%,var(--dsm-l2))}
 .dsm-card[data-open="true"]{border-color:color-mix(in srgb,var(--dsm-tone) 50%,var(--dsm-l2));box-shadow:0 0 0 2px color-mix(in srgb,var(--dsm-tone) 14%,transparent)}
-.dsm-card-main{display:flex;flex-direction:column;gap:5px;width:100%;padding:12px 14px 12px 18px;border:0;background:transparent;text-align:left;cursor:pointer}
+.dsm-card-main{display:flex;flex-direction:column;gap:4px;width:100%;padding:11px 14px 11px 17px;border:0;background:transparent;text-align:left;cursor:pointer}
 .dsm-card-top{display:flex;align-items:baseline;gap:7px;min-width:0}
-.dsm-id{flex:none;display:inline-flex;align-items:center;height:17px;padding:0 5px;border-radius:4px;background:color-mix(in srgb,var(--dsm-tone,var(--dsm-session)) 12%,transparent);color:color-mix(in srgb,var(--dsm-tone,var(--dsm-session)) 88%,var(--dsw-alias-label-primary,#000));font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px;line-height:17px;font-weight:600}
-.dsm-id[data-scope="global"]{--dsm-tone:var(--dsm-global)}
-.dsm-id[data-scope="session"]{--dsm-tone:var(--dsm-session)}
-.dsm-card-title{flex:1;min-width:0;font:var(--dsm-font-strong,600 14px/20px system-ui);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.dsm-id{flex:none;display:inline-flex;align-items:center;height:18px;padding:0 5px;border-radius:4px;background:color-mix(in srgb,var(--dsm-tone,var(--dsm-accent)) 12%,transparent);color:color-mix(in srgb,var(--dsm-tone,var(--dsm-accent)) 88%,var(--dsm-ink));font-family:var(--dsm-mono);font-size:11.5px;line-height:18px;font-weight:600}
+.dsm-id[data-dead="true"]{text-decoration:line-through;opacity:.55}
+.dsm-card-title{flex:1;min-width:0;font:var(--dsm-font-strong);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .dsm-card[data-open="true"] .dsm-card-title{-webkit-line-clamp:unset;display:block}
-.dsm-when{flex:none;font-size:12px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary,inherit);white-space:nowrap}
-.dsm-preview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;color:var(--dsw-alias-label-secondary,inherit);font:var(--dsm-font-small,400 13px/18px system-ui)}
-.dsm-card-foot,.dsm-card-tags{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:2px}
-.dsm-tag{display:inline-flex;align-items:center;height:18px;padding:0 5px;border-radius:4px;border:1px solid var(--dsm-l2);font-size:12px;line-height:17px;color:var(--dsw-alias-label-secondary,inherit)}
-.dsm-by{margin-left:auto;font-size:12px;color:var(--dsw-alias-state-warn-label,var(--dsw-alias-label-tertiary,inherit))}
-.dsm-card-open{padding:0 14px 14px 18px}
-.dsm-body-text{color:var(--dsw-alias-label-primary,inherit);overflow-wrap:anywhere;font:var(--dsm-font-body,400 14px/20px system-ui)}
+.dsm-when{flex:none;font:var(--dsm-font-meta);font-variant-numeric:tabular-nums;color:var(--dsm-ink-3);white-space:nowrap}
+.dsm-preview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;color:var(--dsm-ink-2)}
+.dsm-card-foot,.dsm-card-tags{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:3px}
+.dsm-by{margin-left:auto;font:var(--dsm-font-meta);color:var(--dsm-warn-ink)}
+.dsm-card-open{padding:0 14px 14px 17px}
+.dsm-body-text{font:var(--dsm-font-body);overflow-wrap:anywhere}
 .dsm-body-text p{margin:0 0 6px;white-space:pre-wrap}
 .dsm-body-text ul{margin:0 0 6px;padding-left:16px}
 .dsm-body-text li{margin:1px 0}
-.dsm-body-text code{padding:0 4px;border-radius:4px;background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.1));font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px}
-.dsm-body-text pre{margin:0 0 6px;padding:8px;border-radius:6px;background:var(--dsw-alias-bg-base,rgba(127,127,127,.06));border:1px solid var(--dsm-l1);font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px;line-height:17px;white-space:pre-wrap}
-.dsm-meta{display:flex;flex-direction:column;gap:1px;margin-top:6px;font-size:12px;line-height:17px;color:var(--dsw-alias-label-tertiary,inherit)}
-.dsm-actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px;padding-top:9px;border-top:1px solid var(--dsm-l1)}
-.dsm-action{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 8px;border:1px solid var(--dsm-l2);border-radius:6px;background:transparent;cursor:pointer;font:var(--dsm-font-small,400 13px/18px system-ui)}
-.dsm-action:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.08))}
-.dsm-action-danger{margin-left:auto;color:var(--dsm-danger);border-color:color-mix(in srgb,var(--dsm-danger) 30%,transparent)}
-.dsm-confirm{display:flex;flex-direction:column;gap:6px;margin-top:8px;padding:8px;border-radius:6px;background:color-mix(in srgb,var(--dsm-danger) 7%,transparent);color:var(--dsm-danger);font:var(--dsm-font-small,400 13px/18px system-ui)}
-.dsm-confirm-actions{display:flex;justify-content:flex-end;gap:6px}
-.dsm-error{margin:6px 0 0;color:var(--dsm-danger);font:var(--dsm-font-small,400 13px/18px system-ui);overflow-wrap:anywhere}
+.dsm-body-text code{padding:0 4px;border-radius:4px;background:var(--dsm-hover);font-family:var(--dsm-mono);font-size:12px}
+.dsm-body-text pre{margin:0 0 6px;padding:8px;border:1px solid var(--dsm-l1);border-radius:6px;background:var(--dsm-base);font-family:var(--dsm-mono);font-size:12px;line-height:18px;white-space:pre-wrap}
+.dsm-meta{display:flex;flex-direction:column;gap:1px;margin-top:8px;font:var(--dsm-font-meta);color:var(--dsm-ink-3)}
+.dsm-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--dsm-l1)}
+.dsm-actions [data-kind="warning"]{margin-left:auto}
+.dsm-confirm{display:flex;flex-direction:column;gap:8px;margin-top:10px;padding:10px;border-radius:8px;background:color-mix(in srgb,var(--dsm-danger) 7%,transparent);color:var(--dsm-danger)}
+.dsm-confirm-actions{display:flex;justify-content:flex-end;gap:6px;color:var(--dsm-ink)}
+.dsm-error{margin:6px 0 0;color:var(--dsm-danger);overflow-wrap:anywhere}
 
-.dsm-button{display:inline-flex;align-items:center;justify-content:center;height:26px;padding:0 10px;border:1px solid var(--dsm-l2);border-radius:6px;background:transparent;cursor:pointer;font:var(--dsm-font-small,400 13px/18px system-ui);font-weight:500}
-.dsm-button:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.08))}
-.dsm-button:disabled{opacity:.45;cursor:default}
-.dsm-primary{border-color:transparent;background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-label-primary,#111));color:var(--dsw-alias-bg-base,#fff)!important}
-.dsm-primary:hover:not(:disabled){opacity:.9;background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-label-primary,#111))}
-.dsm-danger{border-color:transparent;background:var(--dsm-danger);color:#fff!important}
-.dsm-danger:hover:not(:disabled){opacity:.9;background:var(--dsm-danger)}
-
+/* the editor: a note being written, ringed in the colour of its scope */
 .dsm-new{margin-bottom:18px}
 .dsm-editor-slot{list-style:none}
-.dsm-editor{--dsm-tone:var(--dsm-session);display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid color-mix(in srgb,var(--dsm-tone) 45%,var(--dsm-l2));border-radius:8px;background:var(--dsm-layer);box-shadow:0 0 0 3px color-mix(in srgb,var(--dsm-tone) 10%,transparent);animation:dsm-in .18s ease backwards}
-.dsm-editor[data-scope="global"]{--dsm-tone:var(--dsm-global)}
+.dsm-editor{display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid color-mix(in srgb,var(--dsm-tone) 45%,var(--dsm-l2));border-radius:8px;background:var(--dsm-layer);box-shadow:0 0 0 3px color-mix(in srgb,var(--dsm-tone) 10%,transparent);animation:dsm-rise .18s ease backwards}
 .dsm-editor-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.dsm-editor-title{font:var(--dsm-font-strong,600 14px/20px system-ui)}
-.dsm-segment{display:inline-flex;gap:1px;padding:1px;border:1px solid var(--dsm-l2);border-radius:6px}
-.dsm-segment button{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border:0;border-radius:4px;background:transparent;color:var(--dsw-alias-label-tertiary,inherit);cursor:pointer;font:var(--dsm-font-small,400 13px/18px system-ui)}
-.dsm-segment button[aria-pressed="true"]{background:color-mix(in srgb,var(--dsm-tone) 14%,transparent);color:color-mix(in srgb,var(--dsm-tone) 85%,var(--dsw-alias-label-primary,#000))}
+.dsm-editor-title{font:var(--dsm-font-strong)}
+.dsm-editor .dsm-segment button[aria-pressed="true"]{background:color-mix(in srgb,var(--dsm-tone) 14%,transparent);color:color-mix(in srgb,var(--dsm-tone) 85%,var(--dsm-ink))}
 .dsm-field{display:flex;flex-direction:column;gap:3px}
-.dsm-field-label{display:flex;justify-content:space-between;font:var(--dsm-font-small,400 13px/18px system-ui);color:var(--dsw-alias-label-secondary,inherit)}
-.dsm-counter{font-size:12px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary,inherit)}
+.dsm-field-label{display:flex;justify-content:space-between;color:var(--dsm-ink-2)}
+.dsm-counter{font:var(--dsm-font-meta);line-height:20px;font-variant-numeric:tabular-nums;color:var(--dsm-ink-3)}
 .dsm-counter[data-over="true"]{color:var(--dsm-danger)}
-.dsm-input{width:100%;padding:5px 8px;border:1px solid var(--dsm-l2);border-radius:6px;background:var(--dsw-alias-bg-base,transparent);outline:0}
+.dsm-input{width:100%;padding:5px 9px;border:1px solid var(--dsm-l2);border-radius:6px;background:var(--dsm-base);outline:0}
 .dsm-input:focus{border-color:color-mix(in srgb,var(--dsm-tone) 55%,var(--dsm-l2))}
-.dsm-area{resize:vertical;min-height:84px;line-height:18px}
+.dsm-area{resize:vertical;min-height:84px}
 .dsm-editor-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px}
-.dsm-hint{margin-right:auto;font-size:12px;color:var(--dsw-alias-label-tertiary,inherit)}
+.dsm-editor-hint{margin-right:auto}
 
-.dsm-activity-bar{display:flex;align-items:stretch;gap:6px;margin:16px 0 14px;padding-top:14px;border-top:1px solid var(--dsm-l1)}
-.dsm-stat{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:7px 9px;border:1px solid color-mix(in srgb,var(--dsm-tone) 34%,var(--dsm-l1));border-radius:8px;background:color-mix(in srgb,var(--dsm-tone) 9%,transparent);cursor:pointer;text-align:left;transition:background .12s ease,border-color .12s ease}
-.dsm-stat:hover{background:color-mix(in srgb,var(--dsm-tone) 16%,transparent)}
-.dsm-stat-top{display:flex;align-items:center;gap:5px;min-width:0}
-.dsm-stat-top svg{flex:none;color:var(--dsm-tone,inherit)}
-.dsm-stat-count{font:var(--dsm-font-strong,600 14px/20px system-ui);font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-primary,inherit)}
-.dsm-stat-label{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:14px;color:var(--dsw-alias-label-tertiary,inherit)}
-.dsm-stat[data-kind="write"]{--dsm-tone:var(--dsm-ok)}
-.dsm-stat[data-kind="edit"]{--dsm-tone:var(--dsm-session)}
-.dsm-stat[data-kind="move"]{--dsm-tone:var(--dsm-global)}
-.dsm-stat[data-kind="delete"]{--dsm-tone:var(--dsm-danger)}
-.dsm-stat[data-kind="read"]{--dsm-tone:var(--dsw-alias-label-tertiary,inherit)}
-.dsm-stat[data-off="true"]{border-color:var(--dsm-l1);background:transparent}
-.dsm-stat[data-off="true"] .dsm-stat-top svg{opacity:.4}
-.dsm-stat[data-off="true"] .dsm-stat-count{color:var(--dsw-alias-label-tertiary,inherit)}
-.dsm-stat[data-empty="true"]{opacity:.55}
-.dsm-fold-head{margin:0 0 8px;font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px;line-height:17px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:var(--dsw-alias-label-secondary,inherit)}
-.dsm-timeline{list-style:none;margin:0;padding:0}
-.dsm-timeline>li{position:relative;display:flex;gap:10px;padding:0 0 14px}
-.dsm-timeline>li:not(:last-child)::before{content:'';position:absolute;left:9.5px;top:21px;bottom:0;width:1px;background:var(--dsm-l2)}
-.dsm-tl-icon{flex:none;display:flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;border:1px solid var(--dsm-l2);background:var(--dsm-layer);color:var(--dsw-alias-label-tertiary,inherit)}
-.dsm-timeline>li[data-op="write"] .dsm-tl-icon{color:var(--dsm-ok);border-color:color-mix(in srgb,var(--dsm-ok) 40%,transparent)}
-.dsm-timeline>li[data-op="edit"] .dsm-tl-icon{color:var(--dsm-session);border-color:color-mix(in srgb,var(--dsm-session) 40%,transparent)}
-.dsm-timeline>li[data-op="move"] .dsm-tl-icon{color:var(--dsm-global);border-color:color-mix(in srgb,var(--dsm-global) 40%,transparent)}
-.dsm-timeline>li[data-op="delete"] .dsm-tl-icon{color:var(--dsm-danger);border-color:color-mix(in srgb,var(--dsm-danger) 35%,transparent)}
-.dsm-tl-line{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px;font:var(--dsm-font-small,400 13px/18px system-ui)}
-.dsm-tl-actor{font-weight:600}
-.dsm-timeline>li[data-actor="user"] .dsm-tl-actor{color:var(--dsw-alias-state-warn-label,inherit)}
-.dsm-tl-op{color:var(--dsw-alias-label-secondary,inherit)}
-.dsm-tl-note{display:inline-flex;align-items:baseline;gap:5px;min-width:0;max-width:100%;padding:0;border:0;background:transparent;text-align:left;cursor:pointer;overflow-wrap:anywhere}
-.dsm-tl-note:hover:not(:disabled){text-decoration:underline;text-underline-offset:2px}
-.dsm-tl-note:disabled{cursor:default;color:var(--dsw-alias-label-tertiary,inherit);text-decoration:line-through}
-.dsm-tl-note .dsm-id{align-self:center}
-.dsm-tl-fields{color:var(--dsw-alias-label-tertiary,inherit)}
-.dsm-tl-time{margin-left:auto;font-size:12px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary,inherit)}
-.dsm-tl-chip{flex:none;display:inline-flex;align-items:center;height:17px;max-width:160px;padding:0 5px;border-radius:4px;background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.1));font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px;line-height:17px;color:var(--dsw-alias-label-secondary,inherit);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dsm-tl-count,.dsm-tl-more,.dsm-tl-arrow{flex:none;font-size:12px;color:var(--dsw-alias-label-tertiary,inherit)}
-.dsm-id[data-dead="true"]{text-decoration:line-through;opacity:.55}
-
-.dsm-paths{display:flex;flex-direction:column}
-.dsm-path{display:flex;align-items:center;gap:6px;min-width:0;padding:7px 0}
+/* activity: what a row names, and the folders panel over the bottom strip */
+.dsm-filtered{margin:16px var(--dsm-gutter)}
+.dsm-tl-text .dsm-id{vertical-align:1px}
+.dsm-tl-note{color:var(--dsm-ink);overflow-wrap:anywhere}
+.dsm-tl-note[role="button"]{cursor:pointer}
+.dsm-tl-note[role="button"]:hover .dsm-tl-title{text-decoration:underline;text-underline-offset:2px}
+.dsm-tl-title{font-weight:500}
+.dsm-tl-note[data-dead="true"]{color:var(--dsm-ink-3)}
+.dsm-tl-note[data-dead="true"] .dsm-tl-title{font-weight:400;text-decoration:line-through;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent)}
+.dsm-tl-more{font:var(--dsm-font-meta);line-height:20px;color:var(--dsm-ink-3)}
+.dsm-timeline>li[data-actor="user"] .dsm-tl-name{color:var(--dsm-warn-ink)}
+.dsm-paths{flex:none;display:flex;flex-direction:column;padding:4px var(--dsm-gutter);border-top:1px solid var(--dsm-l1);animation:dsm-rise .16s ease backwards}
+.dsm-path{display:flex;align-items:center;gap:6px;min-width:0;height:32px}
 .dsm-path+.dsm-path{border-top:1px solid var(--dsm-l1)}
-.dsm-path-label{flex:none;width:84px;font:var(--dsm-font-strong,600 14px/20px system-ui);color:var(--dsw-alias-label-secondary,inherit)}
-.dsm-path-value{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left;font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12.5px;color:var(--dsw-alias-label-secondary,inherit)}
-
-@keyframes dsm-spin{to{transform:rotate(360deg)}}
-@keyframes dsm-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-@keyframes dsm-shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}
-@media (prefers-reduced-motion: reduce){
-  .dsm-card,.dsm-editor,.dsm-skeleton span,.dsm-icon-button svg{animation:none!important}
-}
+.dsm-path-label{flex:none;width:64px;font:var(--dsm-font-eyebrow);color:var(--dsm-ink-2)}
+.dsm-path-value{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left;font-family:var(--dsm-mono);font-size:11.5px;color:var(--dsm-ink-2)}
 `
 
     // ---- registration -----------------------------------------------------------
