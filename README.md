@@ -24,8 +24,8 @@ A workspace is the folder a session runs in, as DSH's workspace registry knows i
 
 | Tool | Does |
 |---|---|
-| `write_memory` | Adds a note (`scope`, `title`, `content`, `tags`). Refuses a duplicate title and reports notes that look alike, so the agent merges instead of piling up restatements. |
-| `edit_memory` | Changes a note in place (`title`, `content`, `append`, `tags`) or moves it between scopes (`scope`). |
+| `write_memory` | Adds a note (`scope`, `title`, `abstract`, `content`, `tags`). Refuses a duplicate title and reports notes that look alike, so the agent merges instead of piling up restatements. |
+| `edit_memory` | Changes a note in place (`title`, `abstract`, `content`, `append`, `tags`) or moves it between scopes (`scope`). |
 | `read_memory` | Lists notes, searches them (`query`), or reads them (`id`, several allowed; `offset` continues a long note). |
 | `delete_memory` | Moves notes to the trash folder, where a person can still restore them. |
 
@@ -33,7 +33,9 @@ The bundled **session-memory** skill tells the agent what is worth remembering, 
 
 ## What the agent sees
 
-Each session gets a short memory index in its context: every note's id, title, tags, and the start of its body, at most 3,000 characters, in three sections — session, workspace, global — that keep at least half, a quarter, and a quarter of the budget, so a large global list can never push this session's own notes out. It is a DSH prompt *context*, recorded in the conversation only when it changes or compaction removes it — an unchanged memory costs nothing on later turns, and a change never invalidates the cached system prompt. Bodies are saved whole, with no length limit; `read_memory` returns one at a time up to `readChars` characters and says which `offset` continues a longer one.
+Each session gets a short memory index in its context: every note's id, title, tags, and its **abstract** — one line each, at most 3,000 characters, in three sections (session, workspace, global) that keep at least half, a quarter, and a quarter of the budget, so a large global list can never push this session's own notes out. It is a DSH prompt *context*, recorded in the conversation only when it changes or compaction removes it — an unchanged memory costs nothing on later turns, and a change never invalidates the cached system prompt.
+
+A note has three parts, and the split is what makes that index dense: the **title** is a label of a few words, the **abstract** is the note in one or two sentences and is printed in the index exactly as written, and the **body** holds the detail and has no length limit — `read_memory` returns it up to `readChars` characters per call and says which `offset` continues a longer one. Only the title and the abstract have limits, and they are enforced when a note is written or edited, never again: the index does no truncating, so what the writer measured is what the agent reads. A note written before abstracts existed (or a hand-written file without one) shows the first sentence of its body instead.
 
 ## The Memory side card
 
@@ -41,7 +43,7 @@ Each session gets a short memory index in its context: every note's id, title, t
 
 A tab in Better Sidebar's side card (or DSH's own right sidebar):
 
-- **Notes** — one section per scope: this session's notes, this workspace's notes, and the global notes, as cards with the scope's colour. Open one to read it in full, edit it, move it to another scope with the segment under the card, or delete it. **+** adds a note by hand, in whichever scope you pick.
+- **Notes** — one section per scope: this session's notes, this workspace's notes, and the global notes, as cards with the scope's colour. A card shows the id, the title, the abstract, and the tags; open one to read the body in full, edit it, move it to another scope with the segment under the card, or delete it. **+** adds a note by hand, in whichever scope you pick — the editor asks for a title, an abstract, and a body.
 - **Folders** — pinned under the Notes list: the four folders memory lives in — this session, this workspace, global, and the trash — each with its path, a copy button, and a button that shows the folder. The heading folds the rows away, and the choice is remembered.
 - **Activity** — everything that happened to memory in this conversation, newest first and grouped by day: who (agent or you) saved, edited, moved, deleted, or read which note, and when. A row of tinted tiles counts each kind, and a click hides or shows it (remembered; reads start hidden). The strip at the bottom counts the rows and says how many the tiles hide.
 
@@ -55,6 +57,7 @@ One Markdown file per note, with its fields in a front-matter block:
 ---
 id: "g4"
 title: "Answer in Chinese"
+abstract: "The user wants replies in Chinese; code and identifiers stay in English."
 tags: ["preference"]
 created: "2026-12-10T06:20:00.000Z"
 updated: "2026-12-10T06:20:00.000Z"
@@ -69,7 +72,7 @@ Edit or add files with any editor; the card and the agent's index pick the chang
 
 ## Configuration
 
-`home`, `maxTitleChars` (120; longer titles are refused), `readChars` (4000; how much of a body one `read_memory` call returns, 0 for all), `maxSessionNotes` (20), `maxWorkspaceNotes` (30), `maxGlobalNotes` (40), `promptChars` (3000; 0 turns the index off), `previewChars` (120), `logReads` (true). The `DSH_SESSION_MEMORY_HOME` environment variable overrides `home`.
+`home`, `maxTitleChars` (120; longer titles are refused), `maxAbstractChars` (200; longer abstracts are refused), `readChars` (4000; how much of a body one `read_memory` call returns, 0 for all), `maxSessionNotes` (20), `maxWorkspaceNotes` (30), `maxGlobalNotes` (40), `promptChars` (3000; 0 turns the index off), `previewChars` (120; how much of the body stands in for a missing abstract), `logReads` (true). The `DSH_SESSION_MEMORY_HOME` environment variable overrides `home`.
 
 ## Design notes
 

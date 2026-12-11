@@ -5,7 +5,15 @@ description: Keep memory notes with the write_memory, edit_memory, read_memory, 
 
 # Session memory
 
-Memory is a set of short notes. Each note has an id, a one-line title, a body, and optional tags. A list of the notes you can see — id, title, and the start of each body — is already in your context under "Memory notes"; you do not need to call `read_memory` to know what exists.
+Memory is a set of notes. Each note has an id, a short title, an abstract, a body, and optional tags. A list of the notes you can see — id, title, and the whole abstract — is already in your context under "Memory notes"; you do not need to call `read_memory` to know what exists.
+
+The three parts have three jobs, and only two of them are limited:
+
+| Part | Limit | What it is for |
+|---|---|---|
+| title | 120 characters | a label, a few words: it is what the side card shows first |
+| abstract | 200 characters | the note in one or two sentences — this exact text is what your prompt shows, so it must carry the point on its own |
+| body | none | the whole note, read a part at a time with `read_memory`; keep as much detail as the fact deserves |
 
 | Scope | Id | Who sees it | Put here |
 |---|---|---|---|
@@ -26,7 +34,8 @@ Do not write what the code, the repository, or the conversation's next turn alre
 
 ## How to write a good note
 
-- One fact, decision, or preference per note. The title names it ("Tests run with `pnpm -w test`"), the body gives the detail and the reason, readable by a session that never saw this conversation.
+- One fact, decision, or preference per note. The title names it in a few words ("Tests run with `pnpm -w test`"), the abstract says what it answers, and the body gives the detail and the reason, readable by a session that never saw this conversation.
+- Write the abstract for someone who will read only that line and then decide whether to open the note: the conclusion, the rule, the number, the "do X, never Y". Do not restate the title in other words, do not describe the note ("this note explains…"), and leave the code, the logs, and the paths in the body.
 - Prefer absolute dates and paths over "today" or "this folder".
 - Before writing, look at the list in your context. If a note already covers the topic, **edit it** instead of adding a second one. `write_memory` refuses a duplicate title and reports notes that look alike: if the new note repeats one of them, merge them (`edit_memory` on one, `delete_memory` on the other).
 - A scope holds a set number of notes — 20 for session, 30 for workspace, 40 for global — and `write_memory` refuses the next one when it is full. That is a signal to merge notes that say the same thing and delete the ones that stopped being true, not a reason to squeeze a second fact into an existing note.
@@ -34,8 +43,9 @@ Do not write what the code, the repository, or the conversation's next turn alre
 ## Keep it true
 
 - When a note turns out wrong or stale, fix it with `edit_memory` right away, or delete it. A wrong note misleads every later turn.
-- `edit_memory` with `append` adds a paragraph; with `content` it replaces the body.
-- The list in your context shows only the start of long notes. Call `read_memory` with the id before you rely on details, and `read_memory` with `query` to search when the list says notes were left out. A very long body comes back in parts; the reply names the `offset` that continues it.
+- `edit_memory` with `append` adds a paragraph; with `content` it replaces the body. Changing either one leaves the abstract as it was, and the tool reminds you: if the note now says something else, pass `abstract` in the same call to rewrite it. An abstract that contradicts its body is worse than none.
+- The list in your context shows the abstract, not the body. Call `read_memory` with the id before you rely on details, and `read_memory` with `query` to search when the list says notes were left out. A long body comes back in parts; the reply names the `offset` that continues it.
+- A note written before abstracts existed has none, and shows its first sentence instead. If you edit one, give it an abstract.
 
 ## The person can see and change memory
 

@@ -7,8 +7,9 @@
  * - Four tools: write_memory, edit_memory, read_memory, delete_memory.
  * - A bundled skill (`skills/session-memory/SKILL.md`) says what is worth
  *   remembering, which scope to use, and how to keep memory tidy.
- * - A prompt context lists the notes this session can see (id, title, and
- *   the start of each), so the agent knows its memory without a tool call.
+ * - A prompt context lists the notes this session can see (id, title, tags,
+ *   and the abstract in full — one line each), so the agent knows its memory
+ *   without a tool call.
  * - Routes for the Memory side card (client.js).
  *
  * Notes are Markdown files under ~/.dsh-session-memory (see lib/store.js).
@@ -31,7 +32,11 @@ export const inject = ['tools', 'systemPrompt']
 /** Defaults for every tunable value; the profile patch row may override each. */
 export const DEFAULTS = Object.freeze({
   home: '~/.dsh-session-memory',
+  // A note is three parts, and only the first two are limited: the title is a
+  // label for the side card, the abstract is the note as one paragraph. Both
+  // are checked when a note is written or edited, never again afterwards.
   maxTitleChars: 120,
+  maxAbstractChars: 200,
   // A note's body is saved whole, however long. read_memory returns at most
   // this many characters of it per call (0: no limit) and says how to read on.
   readChars: 4000,
@@ -41,8 +46,9 @@ export const DEFAULTS = Object.freeze({
   maxSessionNotes: 20,
   maxWorkspaceNotes: 30,
   maxGlobalNotes: 40,
-  // The memory index in the prompt: total characters (0 turns it off) and
-  // characters of each note's body shown after its title.
+  // The memory index in the prompt: total characters (0 turns it off), and —
+  // for a note written before abstracts existed — how much of its body stands
+  // in for one.
   promptChars: 3000,
   previewChars: 120,
   // Record reads and searches in the session's activity log, too.

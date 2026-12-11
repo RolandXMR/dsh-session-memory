@@ -320,7 +320,9 @@ window.__ModuleLoader__.load({
         'editor.edit': 'Edit {id}',
         'editor.scope': 'Scope',
         'editor.title': 'Title',
-        'editor.title.placeholder': 'One line naming the fact',
+        'editor.title.placeholder': 'A few words naming the fact',
+        'editor.abstract': 'Abstract',
+        'editor.abstract.placeholder': 'One or two sentences: what this note answers. This is the line the agent reads in its prompt.',
         'editor.content': 'Note',
         'editor.content.placeholder': 'The fact, decision, or preference — readable without this conversation.',
         'editor.tags': 'Tags',
@@ -362,6 +364,7 @@ window.__ModuleLoader__.load({
         'op.list': 'listed',
         'op.search': 'searched',
         'field.title': 'title',
+        'field.abstract': 'abstract',
         'field.content': 'text',
         'field.tags': 'tags',
         'scope.session': 'session',
@@ -417,7 +420,9 @@ window.__ModuleLoader__.load({
         'editor.edit': '编辑 {id}',
         'editor.scope': '范围',
         'editor.title': '标题',
-        'editor.title.placeholder': '一句话说明这条笔记',
+        'editor.title.placeholder': '几个词，说明这条笔记是什么',
+        'editor.abstract': '摘要',
+        'editor.abstract.placeholder': '一两句话说清这条笔记回答什么——Agent 在 prompt 里看到的就是这一行。',
         'editor.content': '内容',
         'editor.content.placeholder': '事实、决定或偏好——不看本会话也能读懂。',
         'editor.tags': '标签',
@@ -459,6 +464,7 @@ window.__ModuleLoader__.load({
         'op.list': '列出了',
         'op.search': '搜索了',
         'field.title': '标题',
+        'field.abstract': '摘要',
         'field.content': '内容',
         'field.tags': '标签',
         'scope.session': '会话',
@@ -616,7 +622,7 @@ window.__ModuleLoader__.load({
     function matches(note, query) {
       const needle = query.trim().toLowerCase()
       if (needle === '') return true
-      return `${note.id}\n${note.title}\n${note.content}\n${(note.tags ?? []).join(' ')}`.toLowerCase().includes(needle)
+      return `${note.id}\n${note.title}\n${note.abstract ?? ''}\n${note.content}\n${(note.tags ?? []).join(' ')}`.toLowerCase().includes(needle)
     }
 
     /** A note body as one line of plain text, for the closed card. */
@@ -747,13 +753,23 @@ window.__ModuleLoader__.load({
     function Editor({ initial, t, limits, onSave, onCancel }) {
       const [scope, setScope] = useState(initial.scope)
       const [title, setTitle] = useState(initial.title ?? '')
+      const [abstract, setAbstract] = useState(initial.abstract ?? '')
       const [content, setContent] = useState(initial.content ?? '')
       const [tags, setTags] = useState((initial.tags ?? []).join(', '))
       const [saving, setSaving] = useState(false)
       const [error, setError] = useState(null)
       const titleRef = useRef(null)
+      const abstractRef = useRef(null)
       const areaRef = useRef(null)
       useEffect(() => { titleRef.current?.focus() }, [])
+      // Both text boxes grow with what is in them: the abstract to five lines at
+      // most, the body much further.
+      useEffect(() => {
+        const box = abstractRef.current
+        if (box === null) return
+        box.style.height = 'auto'
+        box.style.height = `${Math.min(Math.max(box.scrollHeight, 52), 120)}px`
+      }, [abstract])
       useEffect(() => {
         const area = areaRef.current
         if (area === null) return
@@ -761,13 +777,18 @@ window.__ModuleLoader__.load({
         area.style.height = `${Math.min(Math.max(area.scrollHeight, 84), 320)}px`
       }, [content])
       const maxTitle = limits?.maxTitleChars ?? 120
-      const ready = title.trim() !== '' && content.trim() !== '' && title.length <= maxTitle && !saving
+      const maxAbstract = limits?.maxAbstractChars ?? 200
+      // A new note needs all three parts. An old note without an abstract may
+      // be saved as it is; an abstract the person emptied is cleared on purpose.
+      const needsAbstract = initial.id === undefined
+      const ready = title.trim() !== '' && content.trim() !== '' && (!needsAbstract || abstract.trim() !== '')
+        && title.length <= maxTitle && abstract.length <= maxAbstract && !saving
       const submit = async () => {
         if (!ready) return
         setSaving(true)
         setError(null)
         try {
-          await onSave({ id: initial.id, scope, title: title.trim(), content, tags: tags.split(',').map(item => item.trim()).filter(Boolean) })
+          await onSave({ id: initial.id, scope, title: title.trim(), abstract: abstract.trim(), content, tags: tags.split(',').map(item => item.trim()).filter(Boolean) })
         } catch (failure) {
           setError(failure instanceof Error ? failure.message : String(failure))
           setSaving(false)
@@ -795,6 +816,17 @@ window.__ModuleLoader__.load({
           h('span', { className: 'dsm-field-label' }, t('editor.title'),
             h('span', { className: 'dsm-counter', 'data-over': title.length > maxTitle ? 'true' : undefined }, `${title.length}/${maxTitle}`)),
           h('input', { ref: titleRef, className: 'dsm-input', value: title, placeholder: t('editor.title.placeholder'), onChange: event => setTitle(event.target.value.replace(/\n/gu, ' ')) })),
+        h('label', { className: 'dsm-field' },
+          h('span', { className: 'dsm-field-label' }, t('editor.abstract'),
+            h('span', { className: 'dsm-counter', 'data-over': abstract.length > maxAbstract ? 'true' : undefined }, `${abstract.length}/${maxAbstract}`)),
+          h('textarea', {
+            ref: abstractRef,
+            className: 'dsm-input dsm-area dsm-area-short',
+            rows: 2,
+            value: abstract,
+            placeholder: t('editor.abstract.placeholder'),
+            onChange: event => setAbstract(event.target.value.replace(/\s*\n\s*/gu, ' ')),
+          })),
         h('label', { className: 'dsm-field' },
           h('span', { className: 'dsm-field-label' }, t('editor.content'),
             h('span', { className: 'dsm-counter' }, String(content.length))),
@@ -825,7 +857,9 @@ window.__ModuleLoader__.load({
           setError(failure instanceof Error ? failure.message : String(failure))
         } finally { setWorking(false) }
       }
-      const preview = plain(note.content)
+      // The abstract is the note in one line; a note written before abstracts
+      // existed falls back to the start of its body, as the prompt index does.
+      const preview = note.abstract ?? plain(note.content)
       const tags = note.tags ?? []
       const by = note.updatedBy === 'user' ? t('by.user') : t('by.agent')
       return h('li', { className: 'dsm-card', 'data-note-id': note.id, 'data-scope': note.scope, 'data-tone': SCOPE_TONE[note.scope], 'data-open': open ? 'true' : undefined, 'data-by': note.updatedBy },
@@ -1174,7 +1208,7 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'dsm-count-word' }, t(`scope.${scope}`))),
             ])),
             h('button', { type: 'button', className: 'dsm-icon-button', title: t('new'), 'aria-label': t('new'), disabled: data === null,
-              onClick: () => { setView('notes'); setQuery(''); setOpenId(null); setEditor({ scope: 'session', title: '', content: '', tags: [] }) } }, h(PlusIcon)),
+              onClick: () => { setView('notes'); setQuery(''); setOpenId(null); setEditor({ scope: 'session', title: '', abstract: '', content: '', tags: [] }) } }, h(PlusIcon)),
             h('button', { type: 'button', className: 'dsm-icon-button', title: t('refresh'), 'aria-label': t('refresh'), 'data-spin': spinning ? 'true' : undefined, onClick: refresh }, h(RefreshIcon))),
           memory.error === null && actionError === null ? null : h('div', { className: 'dsm-banner', 'data-tone': 'danger', role: 'alert' },
             h('span', null, t('error.load', { message: actionError ?? memory.error })),
@@ -1273,6 +1307,7 @@ window.__ModuleLoader__.load({
 .dsm-input{width:100%;padding:5px 9px;border:1px solid var(--dsm-l2);border-radius:6px;background:var(--dsm-base);outline:0}
 .dsm-input:focus{border-color:color-mix(in srgb,var(--dsm-tone) 55%,var(--dsm-l2))}
 .dsm-area{resize:vertical;min-height:84px}
+.dsm-area-short{min-height:52px}
 .dsm-editor-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px}
 .dsm-editor-hint{margin-right:auto}
 
