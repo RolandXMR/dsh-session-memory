@@ -13,11 +13,12 @@
  * - Notes: this session's notes and the global notes, each a card with its
  *   id, title, tags, who changed it last, and when. A card opens in place to
  *   the full text, with Edit, Move, and Delete. New adds a note by hand.
+ *   Pinned under the list are the three folders memory lives in — session,
+ *   global, and deleted — each with its path, copy, and show-in-folder.
  * - Activity: what happened to memory in this conversation — every note the
  *   agent or the person saved, edited, moved, deleted, or read — newest first
- *   and grouped by day. Tinted count tiles on top show or hide each kind. The
- *   strip at the bottom counts the rows and opens the three folders memory
- *   lives in.
+ *   and grouped by day. Tinted count tiles on top show or hide each kind, and
+ *   the strip at the bottom counts the rows.
  *
  * Data comes from the Host routes `api/session-memory/*`, polled while the
  * tab is visible (an unchanged store answers with one fingerprint). Plain
@@ -277,6 +278,7 @@ window.__ModuleLoader__.load({
     const TAB_ID = 'session-memory:notes'
     const POLL_MS = 2500
     const HIDDEN_KEY = 'dsh-session-memory:activity-hidden'
+    const FOLDERS_KEY = 'dsh-session-memory:folders'
 
     const DICT = {
       en: {
@@ -367,7 +369,7 @@ window.__ModuleLoader__.load({
         'paths.session': 'Session',
         'paths.global': 'Global',
         'paths.trash': 'Deleted',
-        'paths.toggle': 'Folders',
+        'paths.title': 'Folders',
         'paths.hint': 'Where memory is kept on disk',
         'error.load': 'Memory could not be read: {message}',
         'noSession': 'Open a conversation to see its memory.',
@@ -460,7 +462,7 @@ window.__ModuleLoader__.load({
         'paths.session': '会话',
         'paths.global': '全局',
         'paths.trash': '已删除',
-        'paths.toggle': '文件夹',
+        'paths.title': '文件夹',
         'paths.hint': '记忆在磁盘上的存放位置',
         'error.load': '无法读取记忆：{message}',
         'noSession': '打开一个会话以查看它的记忆。',
@@ -695,6 +697,7 @@ window.__ModuleLoader__.load({
     const CopyIcon = () => h(Icon, { size: 12 }, h('rect', { x: 8, y: 8, width: 12, height: 12, rx: 2 }), h('path', { d: 'M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2' }))
     const CheckIcon = () => h(Icon, { size: 12, d: 'm5 12.5 4.5 4.5L19 7' })
     const CloseIcon = () => h(Icon, { size: 12, d: 'M6 6l12 12M18 6 6 18' })
+    const ChevronIcon = () => h(Icon, { size: 12, d: 'm6 9 6 6 6-6' })
 
     const OP_ICON = {
       write: 'M12 5v14M5 12h14',
@@ -837,13 +840,12 @@ window.__ModuleLoader__.load({
               h('button', { type: 'button', className: 'dsm-button', 'data-size': 'small', 'data-kind': 'warning', onClick: () => setConfirming(true) }, h(TrashIcon), t('delete')))) : null)
     }
 
-    function Section({ scope, total, capacity, t, children, onReveal }) {
+    function Section({ scope, total, capacity, t, children }) {
       return h('section', { className: 'dsm-section', 'data-scope': scope, 'data-tone': SCOPE_TONE[scope] },
         h('header', { className: 'dsm-section-head' },
           h('span', { className: 'dsm-section-mark' }, scope === 'global' ? h(GlobeIcon) : h(ChatIcon)),
           h('span', { className: 'dsm-eyebrow' }, t(`section.${scope}`)),
-          h('span', { className: 'dsm-section-count', title: t(`section.${scope}.hint`) }, `${total}/${capacity}`),
-          h('button', { type: 'button', className: 'dsm-icon-button', 'data-size': 'small', title: t('reveal'), 'aria-label': t('reveal'), onClick: onReveal }, h(FolderIcon))),
+          h('span', { className: 'dsm-section-count', title: t(`section.${scope}.hint`) }, `${total}/${capacity}`)),
         h('div', { className: 'dsm-meter', 'aria-hidden': true }, h('span', { style: { width: `${Math.min(100, (total / Math.max(capacity, 1)) * 100)}%` } })),
         children)
     }
@@ -862,7 +864,7 @@ window.__ModuleLoader__.load({
           : h(NoteCard, { key: note.id, note, now, t, actions, open: openId === note.id, onToggle: () => setOpenId(openId === note.id ? null : note.id) })))
       }
       const nothing = query.trim() !== '' && filtered.session.length === 0 && filtered.global.length === 0
-      return h('div', { className: 'dsm-notes' },
+      return h(React.Fragment, null, h('div', { className: 'dsm-scroll' }, h('div', { className: 'dsm-notes' },
         total > 4 || query !== '' ? h('label', { className: 'dsm-search' },
           h(SearchIcon),
           h('input', { value: query, placeholder: t('search'), 'aria-label': t('search'), onChange: event => setQuery(event.target.value), onKeyDown: event => { if (event.key === 'Escape') setQuery('') } })) : null,
@@ -870,8 +872,9 @@ window.__ModuleLoader__.load({
           ? h('div', { className: 'dsm-new' }, h(Editor, { initial: editor, t, limits: data.limits, onSave: actions.save, onCancel: () => setEditor(null) }))
           : null,
         nothing ? h('p', { className: 'dsm-blank dsm-nothing' }, t('search.none', { query })) : null,
-        h(Section, { scope: 'session', total: data.session.length, capacity: data.limits.maxSessionNotes, t, onReveal: () => onReveal('session') }, renderList('session')),
-        h(Section, { scope: 'global', total: data.global.length, capacity: data.limits.maxGlobalNotes, t, onReveal: () => onReveal('global') }, renderList('global')))
+        h(Section, { scope: 'session', total: data.session.length, capacity: data.limits.maxSessionNotes, t }, renderList('session')),
+        h(Section, { scope: 'global', total: data.global.length, capacity: data.limits.maxGlobalNotes, t }, renderList('global')))),
+      h(FoldersPanel, { data, t, onReveal }))
     }
 
     /** Every lookup — reading by id, listing, searching — is one stat kind. */
@@ -946,11 +949,10 @@ window.__ModuleLoader__.load({
     /**
      * The Activity view: what happened to memory in this conversation, newest
      * first and grouped by day, under one count tile per kind of change. The
-     * strip at the bottom counts the rows and opens the folders memory lives in.
+     * strip at the bottom counts the rows, and the ones the tiles hide.
      */
-    function ActivityView({ data, now, t, onPick, onReveal }) {
+    function ActivityView({ data, now, t, onPick }) {
       const [hidden, toggle] = useHidden(HIDDEN_KEY, STAT_KINDS, ['read'])
-      const [folders, setFolders] = useState(false)
       const entries = data.activity ?? []
       const counts = useMemo(() => {
         const total = { write: 0, edit: 0, move: 0, delete: 0, read: 0 }
@@ -1000,13 +1002,10 @@ window.__ModuleLoader__.load({
                         className: `dsm-chip${chip.mono ? ' dsm-mono' : ''}`,
                       }, chip.text)))))
                 }))))),
-        folders ? h(PathsPanel, { data, t, onReveal }) : null,
         h('div', { className: 'dsm-foot' },
           h('span', { className: 'dsm-foot-text' },
             t(shown.length === 1 ? 'activity.count.one' : 'activity.count.other', { count: shown.length }),
-            entries.length > shown.length ? ` \u00b7 ${t('activity.hidden', { count: entries.length - shown.length })}` : null),
-          h('button', { type: 'button', className: 'dsm-button', 'data-size': 'small', 'aria-expanded': folders ? 'true' : 'false', title: t('paths.hint'), onClick: () => setFolders(open => !open) },
-            h(FolderIcon), t('paths.toggle'))))
+            entries.length > shown.length ? ` \u00b7 ${t('activity.hidden', { count: entries.length - shown.length })}` : null)))
     }
 
     function PathRow({ label, path, t, onReveal }) {
@@ -1020,12 +1019,27 @@ window.__ModuleLoader__.load({
         onReveal ? h('button', { type: 'button', className: 'dsm-icon-button', 'data-size': 'small', title: t('reveal'), 'aria-label': t('reveal'), onClick: onReveal }, h(FolderIcon)) : null)
     }
 
-    /** The three folders memory lives in, opened from the Activity view's bottom strip. */
-    function PathsPanel({ data, t, onReveal }) {
-      return h('div', { className: 'dsm-paths' },
-        h(PathRow, { label: t('paths.session'), path: data.paths.session, t, onReveal: () => onReveal('session') }),
-        h(PathRow, { label: t('paths.global'), path: data.paths.global, t, onReveal: () => onReveal('global') }),
-        h(PathRow, { label: t('paths.trash'), path: data.paths.trash, t, onReveal: () => onReveal('trash') }))
+    /**
+     * The three folders memory lives in — this session's notes, the global
+     * notes, and the deleted ones — pinned under the Notes list, each with its
+     * path, a copy button, and a button that shows the folder. The heading
+     * folds the rows away; the choice is kept across reloads.
+     */
+    function FoldersPanel({ data, t, onReveal }) {
+      const [open, setOpen] = useState(() => readStored(FOLDERS_KEY) !== 'closed')
+      const toggle = () => setOpen((previous) => {
+        writeStored(FOLDERS_KEY, previous ? 'closed' : 'open')
+        return !previous
+      })
+      return h('section', { className: 'dsm-folders', 'data-open': open ? 'true' : undefined },
+        h('button', { type: 'button', className: 'dsm-folders-head', 'aria-expanded': open ? 'true' : 'false', title: t('paths.hint'), onClick: toggle },
+          h(FolderIcon),
+          h('span', { className: 'dsm-eyebrow' }, t('paths.title')),
+          h(ChevronIcon)),
+        open ? h('div', { className: 'dsm-paths' },
+          h(PathRow, { label: t('paths.session'), path: data.paths.session, t, onReveal: () => onReveal('session') }),
+          h(PathRow, { label: t('paths.global'), path: data.paths.global, t, onReveal: () => onReveal('global') }),
+          h(PathRow, { label: t('paths.trash'), path: data.paths.trash, t, onReveal: () => onReveal('trash') })) : null)
     }
 
     // ---- the tab ------------------------------------------------------------------
@@ -1114,12 +1128,12 @@ window.__ModuleLoader__.load({
           memory.error === null && actionError === null ? null : h('div', { className: 'dsm-banner', 'data-tone': 'danger', role: 'alert' },
             h('span', null, t('error.load', { message: actionError ?? memory.error })),
             actionError === null ? null : h('button', { type: 'button', className: 'dsm-icon-button', 'data-size': 'small', title: t('dismiss'), 'aria-label': t('dismiss'), onClick: () => setActionError(null) }, h(CloseIcon))),
-          h('div', { className: 'dsm-body', 'data-pinned': data !== null && view === 'activity' ? 'true' : undefined, ref: bodyRef },
+          h('div', { className: 'dsm-body', 'data-pinned': data !== null ? 'true' : undefined, ref: bodyRef },
             data === null
               ? (memory.error === null ? h('div', { className: 'dsm-skeleton', role: 'status' }, [0, 1, 2].map(index => h('span', { key: index }))) : null)
               : view === 'notes'
                 ? h(NotesView, { data, query, setQuery, openId, setOpenId, editor, setEditor, now, t, actions, onReveal: reveal })
-                : h(ActivityView, { data, now, t, onPick: pick, onReveal: reveal })))
+                : h(ActivityView, { data, now, t, onPick: pick })))
       }
     }
 
@@ -1132,7 +1146,7 @@ window.__ModuleLoader__.load({
 [data-ds-dark-theme] .dsm-tab-glyph{color:var(--dsm-logo-dark,#3ddbc8)}
 
 /* notes: a search field, then one section per scope */
-.dsm-notes{padding:14px var(--dsm-gutter) 40px}
+.dsm-notes{padding:14px var(--dsm-gutter) 12px}
 .dsm-search{display:flex;align-items:center;gap:6px;height:32px;margin-bottom:14px;padding:0 10px;border:1px solid var(--dsm-l2);border-radius:8px;color:var(--dsm-ink-3)}
 .dsm-search:focus-within{border-color:color-mix(in srgb,var(--dsm-accent) 50%,var(--dsm-l2))}
 .dsm-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--dsm-ink)}
@@ -1191,7 +1205,7 @@ window.__ModuleLoader__.load({
 .dsm-editor-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px}
 .dsm-editor-hint{margin-right:auto}
 
-/* activity: what a row names, and the folders panel over the bottom strip */
+/* activity: what a row names */
 .dsm-filtered{margin:16px var(--dsm-gutter)}
 .dsm-tl-text .dsm-id{vertical-align:1px}
 .dsm-tl-note{color:var(--dsm-ink);overflow-wrap:anywhere}
@@ -1202,10 +1216,16 @@ window.__ModuleLoader__.load({
 .dsm-tl-note[data-dead="true"] .dsm-tl-title{font-weight:400;text-decoration:line-through;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent)}
 .dsm-tl-more{font:var(--dsm-font-meta);line-height:20px;color:var(--dsm-ink-3)}
 .dsm-timeline>li[data-actor="user"] .dsm-tl-name{color:var(--dsm-warn-ink)}
-.dsm-paths{flex:none;display:flex;flex-direction:column;padding:4px var(--dsm-gutter);border-top:1px solid var(--dsm-l1);animation:dsm-rise .16s ease backwards}
-.dsm-path{display:flex;align-items:center;gap:6px;min-width:0;height:32px}
-.dsm-path+.dsm-path{border-top:1px solid var(--dsm-l1)}
-.dsm-path-label{flex:none;width:64px;font:var(--dsm-font-eyebrow);color:var(--dsm-ink-2)}
+
+/* the folders memory lives in, pinned under the notes */
+.dsm-folders{flex:none;padding:0 var(--dsm-gutter);border-top:1px solid var(--dsm-l1)}
+.dsm-folders-head{display:flex;align-items:center;gap:6px;width:100%;height:36px;padding:0;border:0;background:transparent;color:var(--dsm-ink-2);text-align:left;cursor:pointer}
+.dsm-folders-head:hover{color:var(--dsm-ink)}
+.dsm-folders-head svg:last-child{margin-left:auto;color:var(--dsm-ink-3);transform:rotate(-90deg);transition:transform .15s ease}
+.dsm-folders[data-open="true"] .dsm-folders-head svg:last-child{transform:none}
+.dsm-paths{display:flex;flex-direction:column;padding-bottom:8px}
+.dsm-path{display:flex;align-items:center;gap:6px;min-width:0;height:30px;border-top:1px solid var(--dsm-l1)}
+.dsm-path-label{flex:none;width:56px;font:var(--dsm-font-meta);color:var(--dsm-ink-2)}
 .dsm-path-value{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left;font-family:var(--dsm-mono);font-size:11.5px;color:var(--dsm-ink-2)}
 `
 
