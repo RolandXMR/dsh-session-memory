@@ -1008,10 +1008,10 @@ window.__ModuleLoader__.load({
             entries.length > shown.length ? ` \u00b7 ${t('activity.hidden', { count: entries.length - shown.length })}` : null)))
     }
 
-    function PathRow({ label, path, t, onReveal }) {
+    function PathRow({ label, path, tone, t, onReveal }) {
       const [copied, setCopied] = useState(false)
-      return h('div', { className: 'dsm-path' },
-        h('span', { className: 'dsm-path-label' }, label),
+      return h('div', { className: 'dsm-path', 'data-tone': tone },
+        h('span', { className: 'dsm-path-label' }, h('span', { className: 'dsm-path-word' }, label)),
         h('code', { className: 'dsm-path-value', title: path }, h('bdi', null, path)),
         h('button', { type: 'button', className: 'dsm-icon-button', 'data-size': 'small', title: copied ? t('copied') : t('copy'), 'aria-label': t('copy'),
           'data-done': copied ? 'true' : undefined,
@@ -1037,9 +1037,9 @@ window.__ModuleLoader__.load({
           h('span', { className: 'dsm-eyebrow' }, t('paths.title')),
           h(ChevronIcon)),
         open ? h('div', { className: 'dsm-paths' },
-          h(PathRow, { label: t('paths.session'), path: data.paths.session, t, onReveal: () => onReveal('session') }),
-          h(PathRow, { label: t('paths.global'), path: data.paths.global, t, onReveal: () => onReveal('global') }),
-          h(PathRow, { label: t('paths.trash'), path: data.paths.trash, t, onReveal: () => onReveal('trash') })) : null)
+          h(PathRow, { label: t('paths.session'), path: data.paths.session, tone: 'accent', t, onReveal: () => onReveal('session') }),
+          h(PathRow, { label: t('paths.global'), path: data.paths.global, tone: 'done', t, onReveal: () => onReveal('global') }),
+          h(PathRow, { label: t('paths.trash'), path: data.paths.trash, tone: 'danger', t, onReveal: () => onReveal('trash') })) : null)
     }
 
     // ---- the tab ------------------------------------------------------------------
@@ -1225,7 +1225,8 @@ window.__ModuleLoader__.load({
 .dsm-folders[data-open="true"] .dsm-folders-head svg:last-child{transform:none}
 .dsm-paths{display:flex;flex-direction:column;padding-bottom:8px}
 .dsm-path{display:flex;align-items:center;gap:6px;min-width:0;height:30px;border-top:1px solid var(--dsm-l1)}
-.dsm-path-label{flex:none;width:56px;font:var(--dsm-font-meta);color:var(--dsm-ink-2)}
+.dsm-path-label{flex:none;display:flex;align-items:center;width:64px}
+.dsm-path-word{display:inline-flex;align-items:center;height:18px;min-width:0;max-width:100%;padding:0 5px;border-radius:4px;background:color-mix(in srgb,var(--dsm-tone,var(--dsm-ink-3)) 13%,transparent);color:color-mix(in srgb,var(--dsm-tone,var(--dsm-ink-2)) 88%,var(--dsm-ink));font:600 12px/16px var(--dsm-family);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dsm-path-value{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left;font-family:var(--dsm-mono);font-size:11.5px;color:var(--dsm-ink-2)}
 `
 
