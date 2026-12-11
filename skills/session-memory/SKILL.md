@@ -29,6 +29,7 @@ Do not write what the code, the repository, or the conversation's next turn alre
 - One fact, decision, or preference per note. The title names it ("Tests run with `pnpm -w test`"), the body gives the detail and the reason, readable by a session that never saw this conversation.
 - Prefer absolute dates and paths over "today" or "this folder".
 - Before writing, look at the list in your context. If a note already covers the topic, **edit it** instead of adding a second one. `write_memory` refuses a duplicate title and reports notes that look alike: if the new note repeats one of them, merge them (`edit_memory` on one, `delete_memory` on the other).
+- A scope holds a set number of notes — 20 for session, 30 for workspace, 40 for global — and `write_memory` refuses the next one when it is full. That is a signal to merge notes that say the same thing and delete the ones that stopped being true, not a reason to squeeze a second fact into an existing note.
 
 ## Keep it true
 

@@ -35,9 +35,12 @@ export const DEFAULTS = Object.freeze({
   // A note's body is saved whole, however long. read_memory returns at most
   // this many characters of it per call (0: no limit) and says how to read on.
   readChars: 4000,
-  maxSessionNotes: 50,
-  maxWorkspaceNotes: 100,
-  maxGlobalNotes: 100,
+  // How many notes a scope holds before it refuses a new one. The narrowest
+  // scope is the one read most often, so it stays the smallest: a full session
+  // list forces a merge, not a longer index.
+  maxSessionNotes: 20,
+  maxWorkspaceNotes: 30,
+  maxGlobalNotes: 40,
   // The memory index in the prompt: total characters (0 turns it off) and
   // characters of each note's body shown after its title.
   promptChars: 3000,

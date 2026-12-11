@@ -61,4 +61,4 @@ Edit or add files with any editor; the card and the agent's index pick the chang
 
 ## Configuration
 
-`home`, `maxTitleChars` (120; longer titles are refused), `readChars` (4000; how much of a body one `read_memory` call returns, 0 for all), `maxSessionNotes` (50), `maxWorkspaceNotes` (100), `maxGlobalNotes` (100), `promptChars` (3000; 0 turns the index off), `previewChars` (120), `logReads` (true). The `DSH_SESSION_MEMORY_HOME` environment variable overrides `home`.
+`home`, `maxTitleChars` (120; longer titles are refused), `readChars` (4000; how much of a body one `read_memory` call returns, 0 for all), `maxSessionNotes` (20), `maxWorkspaceNotes` (30), `maxGlobalNotes` (40), `promptChars` (3000; 0 turns the index off), `previewChars` (120), `logReads` (true). The `DSH_SESSION_MEMORY_HOME` environment variable overrides `home`.
