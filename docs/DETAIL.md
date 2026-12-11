@@ -32,7 +32,7 @@ Each session gets a short memory index in its context: every note's id, title, t
 A tab in Better Sidebar's side card (or DSH's own right sidebar):
 
 - **Notes** — one section per scope, in the scope's colour: this session's notes, this workspace's, then the global notes. Open one to read it in full, edit it, move it with the segment under the card, or delete it. **+** adds a note by hand in the scope the editor shows.
-- **Folders** — pinned under the Notes list: the four folders memory lives in — this session, this workspace, global, and deleted (the trash) — each with its path, a copy button, and a button that shows the folder. The heading folds the rows away, and the choice is remembered.
+- **Folders** — pinned under the Notes list: the four folders memory lives in — this session, this workspace, global, and the trash — each with its path, a copy button, and a button that shows the folder. The heading folds the rows away, and the choice is remembered.
 - **Activity** — everything that happened to memory in this conversation, newest first and grouped by day: who (agent or you) saved, edited, moved, deleted, or read which note, and when. A row of tinted tiles counts each kind, and a click hides or shows it (remembered; reads start hidden). The strip at the bottom counts the rows and says how many the tiles hide.
 
 The header carries the **Notes** / **Activity** tabs, the number of session, workspace, and global notes, **New note**, and Refresh. The card shares its look with the Sessions card of [dsh-session-handoff](https://github.com/RolandXMR/dsh-session-handoff): the same header, tiles, timeline, chips, and bottom strip, from one block of styles and parts that both plugins carry (marked `side-card kit` in `client.js`).
