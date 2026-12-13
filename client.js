@@ -857,22 +857,30 @@ window.__ModuleLoader__.load({
           setError(failure instanceof Error ? failure.message : String(failure))
         } finally { setWorking(false) }
       }
-      // The abstract is the note in one line; a note written before abstracts
-      // existed falls back to the start of its body, as the prompt index does.
-      const preview = note.abstract ?? plain(note.content)
+      // The abstract is the note in one sentence, set apart under the title by a
+      // rule in the scope's colour; a note written before abstracts existed falls
+      // back to the start of its body, as the prompt index does.
+      const gist = note.abstract ?? plain(note.content)
       const tags = note.tags ?? []
       const by = note.updatedBy === 'user' ? t('by.user') : t('by.agent')
       return h('li', { className: 'dsm-card', 'data-note-id': note.id, 'data-scope': note.scope, 'data-tone': SCOPE_TONE[note.scope], 'data-open': open ? 'true' : undefined, 'data-by': note.updatedBy },
         h('button', { type: 'button', className: 'dsm-card-main', 'aria-expanded': open ? 'true' : 'false', onClick: onToggle },
+          // The id and the time are a line of their own above the title, so the
+          // title starts at the card's edge and reads as a headline rather than
+          // as the first of two paragraphs.
           h('span', { className: 'dsm-card-top' },
             h('span', { className: 'dsm-id' }, note.id),
-            h('span', { className: 'dsm-card-title' }, note.title),
             h('span', { className: 'dsm-when', title: fullDate(note.updated) }, relativeTime(note.updated, now, t))),
-          open ? null : h('span', { className: 'dsm-preview' }, preview),
+          h('span', { className: 'dsm-card-title' }, note.title),
+          open ? null : h('span', { className: 'dsm-card-abstract' }, gist),
           open || tags.length === 0 && note.updatedBy !== 'user' ? null : h('span', { className: 'dsm-card-foot' },
             h(Tags, { tags }),
             note.updatedBy === 'user' ? h('span', { className: 'dsm-by' }, by) : null)),
         open ? h('div', { className: 'dsm-card-open' },
+          // Open, the abstract becomes the deck over the body — but only when the
+          // note really has one: for an older note the gist is its body, and the
+          // first lines would appear twice.
+          note.abstract === undefined ? null : h('div', { className: 'dsm-card-abstract dsm-card-deck' }, note.abstract),
           h(NoteBody, { text: note.content }),
           tags.length === 0 ? null : h('div', { className: 'dsm-card-tags' }, h(Tags, { tags })),
           h('div', { className: 'dsm-meta' },
@@ -1258,23 +1266,28 @@ window.__ModuleLoader__.load({
 .dsm-meter{height:2px;margin:4px 0 10px;border-radius:2px;background:var(--dsm-l1);overflow:hidden}
 .dsm-meter span{display:block;height:100%;border-radius:2px;background:color-mix(in srgb,var(--dsm-tone) 70%,transparent);transition:width .3s ease}
 
-/* a note: its id in the scope's colour, its title, the start of its text */
+/* a note: a line of id and age, the title as a headline, the abstract set apart
+   under it by a rule in the scope's colour */
 .dsm-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .dsm-card{position:relative;border:1px solid var(--dsm-l2);border-radius:8px;background:var(--dsm-layer);overflow:hidden;transition:border-color .15s ease,box-shadow .15s ease;animation:dsm-rise .22s cubic-bezier(.2,.9,.25,1.04) backwards}
 .dsm-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:color-mix(in srgb,var(--dsm-tone) 70%,transparent)}
 .dsm-card:hover{border-color:color-mix(in srgb,var(--dsm-tone) 40%,var(--dsm-l2))}
 .dsm-card[data-open="true"]{border-color:color-mix(in srgb,var(--dsm-tone) 50%,var(--dsm-l2));box-shadow:0 0 0 2px color-mix(in srgb,var(--dsm-tone) 14%,transparent)}
-.dsm-card-main{display:flex;flex-direction:column;gap:4px;width:100%;padding:11px 14px 11px 17px;border:0;background:transparent;text-align:left;cursor:pointer}
-.dsm-card-top{display:flex;align-items:baseline;gap:7px;min-width:0}
+.dsm-card-main{display:flex;flex-direction:column;gap:5px;width:100%;padding:9px 13px 11px 16px;border:0;background:transparent;text-align:left;cursor:pointer}
+.dsm-card-top{display:flex;align-items:center;gap:7px;min-width:0}
 .dsm-id{flex:none;display:inline-flex;align-items:center;height:18px;padding:0 5px;border-radius:4px;background:color-mix(in srgb,var(--dsm-tone,var(--dsm-accent)) 12%,transparent);color:color-mix(in srgb,var(--dsm-tone,var(--dsm-accent)) 88%,var(--dsm-ink));font-family:var(--dsm-mono);font-size:11.5px;line-height:18px;font-weight:600}
 .dsm-id[data-dead="true"]{text-decoration:line-through;opacity:.55}
-.dsm-card-title{flex:1;min-width:0;font:var(--dsm-font-strong);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.dsm-card-title{color:var(--dsm-ink);font:600 15px/21px var(--dsm-family);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .dsm-card[data-open="true"] .dsm-card-title{-webkit-line-clamp:unset;display:block}
-.dsm-when{flex:none;font:var(--dsm-font-meta);font-variant-numeric:tabular-nums;color:var(--dsm-ink-3);white-space:nowrap}
-.dsm-preview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;color:var(--dsm-ink-2)}
+.dsm-when{margin-left:auto;flex:none;font:var(--dsm-font-meta);font-variant-numeric:tabular-nums;color:var(--dsm-ink-3);white-space:nowrap}
+/* the abstract: smaller, quieter than the title, and behind a rule that says the
+   sentence is the note's gist rather than a second heading */
+.dsm-card-abstract{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;padding:0 0 0 9px;border-left:2px solid color-mix(in srgb,var(--dsm-tone) 30%,transparent);font:400 13px/19px var(--dsm-family);color:var(--dsm-ink-2)}
+.dsm-card[data-open="true"] .dsm-card-abstract{-webkit-line-clamp:unset;display:block}
+.dsm-card-deck{margin:0 0 8px}
 .dsm-card-foot,.dsm-card-tags{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:3px}
 .dsm-by{margin-left:auto;font:var(--dsm-font-meta);color:var(--dsm-warn-ink)}
-.dsm-card-open{padding:0 14px 14px 17px}
+.dsm-card-open{padding:0 13px 14px 16px}
 .dsm-body-text{font:var(--dsm-font-body);overflow-wrap:anywhere}
 .dsm-body-text p{margin:0 0 6px;white-space:pre-wrap}
 .dsm-body-text ul{margin:0 0 6px;padding-left:16px}
