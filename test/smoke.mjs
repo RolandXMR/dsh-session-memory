@@ -12,7 +12,7 @@ const { MemoryStore, MemoryError, resolveHome } = await import('../lib/store.js'
 const { parseNote, formatNote, cleanTags } = await import('../lib/note.js')
 const { renderIndex, indexLine, openingSentence } = await import('../lib/context.js')
 const { similarNotes, searchNotes } = await import('../lib/similar.js')
-const { createTools, idList, noteText } = await import('../lib/tools.js')
+const { createTools, idList, noteText, authorName } = await import('../lib/tools.js')
 const { workspaceSlug } = await import('../lib/workspace.js')
 const { panelRoutes } = await import('../lib/panel.js')
 const plugin = await import('../index.js')
@@ -42,8 +42,9 @@ assert.deepEqual(parseNote(formatNote(note), { id: 'w1', mtime: 'm' }), note)
 const hand = parseNote('---\ntitle: Bare title here\ntags: a, b\n---\nbody', { id: 'g9', mtime: 'm' })
 assert.equal(hand.title, 'Bare title here')
 assert.deepEqual(hand.tags, ['a', 'b'])
-assert.equal(hand.createdBy, 'user')
+assert.equal(hand.createdBy, 'unknown', 'a file written outside the plugin has no author to name')
 assert.equal(parseNote('# Heading only\ntext', { id: 'g2', mtime: 'm' }).title, 'Heading only')
+assert.equal(parseNote('---\ntitle: Older note\nupdatedBy: "agent"\n---\nbody from before digests', { id: 'g6', mtime: 'm' }).updatedBy, 'agent', 'a note written before the digest keeps the author it recorded')
 assert.deepEqual(cleanTags(' ops, AWS ,aws,, '), ['ops', 'AWS'], 'a comma string is tags too')
 
 // ---- create, duplicates, likeness, capacity
@@ -207,6 +208,56 @@ assert.equal(store.get(ours.id, atA), undefined, 'the workspace id is retired on
 const noWorkspace = await tools.write_memory.execute({ scope: 'workspace', title: 'No folder', abstract: 'Nothing to attach this to.', content: 'x' }, { owner: B })
 assert.match(noWorkspace.text, /^Not done: Workspace memory needs a workspace/, 'a conversation without a workspace is refused, not silently dropped')
 
+// ---- who wrote a change: the writing session's name, a person, or nobody we know
+const T = 'session-eeee-5555'
+const atT = { session: T, workspace: W }
+const namedTools = createTools({
+  store,
+  config,
+  originOf: exec => ({ session: exec.session, agentSession: exec.agentSession ?? exec.session, workspace: exec.workspace }),
+  identityOf: exec => ({ session: exec.agentSession ?? exec.session, name: exec.name }),
+})
+const namedRun = (name, args, exec = { session: T, workspace: W, name: 'Refine Plugin' }) => namedTools.find(tool => tool.name === name).execute(args, exec)
+const signed = await namedRun('write_memory', { scope: 'session', title: 'Says who', abstract: 'A note records the agent that wrote it, by name.', content: 'body' })
+const signedFile = join(store.dirOf('session', atT), `${signed.id}.md`)
+const signedText = readFileSync(signedFile, 'utf8')
+assert.match(signedText, /createdBy: "agent"\ncreatedByName: "Refine Plugin"\nupdatedBy: "agent"\nupdatedByName: "Refine Plugin"/, 'the file itself says which agent wrote it')
+assert.equal(store.get(signed.id, atT).updatedByName, 'Refine Plugin')
+assert.match(noteText(store.get(signed.id, atT), 0, 100), /updated \S+ by Refine Plugin/, 'read_memory names the agent instead of saying "by agent"')
+assert.deepEqual((({ actor, author, authorSession }) => ({ actor, author, authorSession }))(store.activity(T)[0]), { actor: 'agent', author: 'Refine Plugin', authorSession: T }, 'the activity log names the session that wrote the note')
+const anonymous = await namedRun('write_memory', { scope: 'session', title: 'No name yet', abstract: 'The host could not say what this session is called.', content: 'b' }, { session: T, workspace: W })
+assert.equal(store.get(anonymous.id, atT).updatedByName, undefined)
+assert.equal(authorName(store.get(anonymous.id, atT)), 'agent', 'an agent with no name still reads as an agent')
+// A file edited outside the plugin: the text stands, the author is not knowable,
+// and the file's own timestamp is when the change happened.
+const handEdited = store.get(signed.id, atT).content.replace('body', 'body, edited by hand')
+writeFileSync(signedFile, readFileSync(signedFile, 'utf8').replace('body', 'body, edited by hand'))
+const outside = store.get(signed.id, atT)
+assert.equal(outside.content, handEdited, 'what a person wrote is what memory holds')
+assert.equal(outside.updatedBy, 'unknown', 'an edit the plugin never saw has no author')
+assert.equal(outside.updatedByName, undefined, 'and no name survives it')
+assert.equal(authorName(outside), 'unknown')
+// The same text written again through the plugin is a change of its own: it
+// recomputes the digest and takes back the author.
+writeFileSync(signedFile, formatNote({ ...outside, updatedBy: 'agent', updatedByName: 'Refine Plugin' }))
+assert.equal(store.get(signed.id, atT).updatedByName, 'Refine Plugin', 'a save through the plugin says who saved it again')
+assert.equal(store.get(signed.id, atT).updatedBy, 'agent', 'and does not read as an outside edit')
+// The name goes with the role: a person's edit does not wear the agent's name.
+const personEdit = await store.update(signed.id, atT, { content: 'a person rewrote this instead' }, { actor: 'user', session: T })
+assert.equal(personEdit.note.updatedBy, 'user')
+assert.equal(personEdit.note.updatedByName, undefined)
+
+// ---- what the card calls the writer, read out of the browser half
+const clientSource = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+const entryAuthorText = clientSource.slice(clientSource.indexOf('function entryAuthor('), clientSource.indexOf('function entryParts('))
+const entryAuthor = new Function('entry', 't', `${entryAuthorText}\nreturn entryAuthor(entry, t)`)
+const word = key => key
+assert.equal(entryAuthor({ actor: 'agent', author: 'Refine Plugin' }, word), 'Refine Plugin', 'a row is named after the session that wrote it')
+assert.equal(entryAuthor({ actor: 'agent' }, word), 'actor.agent', 'a row with no name still says an agent did it')
+assert.equal(entryAuthor({ actor: 'user' }, word), 'actor.user', 'the card says a person did it')
+assert.equal(entryAuthor({ actor: 'unknown' }, word), 'actor.unknown', 'and says so when nothing could tell')
+assert.ok(clientSource.includes("'actor.unknown': '未知来源'") && clientSource.includes("'by.named': '{name} 修改'"), 'both languages carry the new words')
+
 // ---- a long body is read in parts
 const body = 'abcdefghij'.repeat(1000)
 const longNote = { id: 's9', title: 'Long', scope: 'session', updated: 'u', updatedBy: 'agent', content: body }
@@ -239,6 +290,8 @@ assert.deepEqual(panel.state({ sessionId: A, since: state.version }), { unchange
 const saved = await panel.save({ sessionId: A, scope: 'session', title: 'From the card', abstract: 'Typed into the card by a person.', content: 'typed by a person', tags: 'ui' })
 assert.equal(saved.id, 's6')
 assert.equal(panel.state({ sessionId: A }).session.find(item => item.id === 's6').abstract, 'Typed into the card by a person.', 'the card saves and shows an abstract')
+assert.equal(store.get(saved.id, atA).createdBy, 'user', 'a note typed into the card belongs to the person')
+assert.equal(store.get(saved.id, atA).createdByName, undefined)
 assert.notEqual(panel.state({ sessionId: A, since: state.version }).unchanged, true, 'a change shows')
 const inWorkspace = await panel.save({ sessionId: A, scope: 'workspace', title: 'Saved into the workspace', content: 'one folder, every session in it' })
 assert.match(inWorkspace.id, /^w\d+$/)

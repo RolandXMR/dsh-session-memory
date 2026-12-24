@@ -343,6 +343,8 @@ window.__ModuleLoader__.load({
         'empty.global': 'No global notes yet.',
         'by.agent': 'by agent',
         'by.user': 'by you',
+        'by.unknown': 'edited outside the card',
+        'by.named': 'by {name}',
         'edit': 'Edit',
         'delete': 'Delete',
         'delete.confirm': 'Delete {id}? It moves to the trash folder.',
@@ -375,6 +377,7 @@ window.__ModuleLoader__.load({
         'activity.filtered': 'Every kind is hidden. Click a count above to show it again.',
         'actor.agent': 'Agent',
         'actor.user': 'You',
+        'actor.unknown': 'Unknown',
         'op.write': 'saved',
         'op.edit': 'edited',
         'op.move': 'moved',
@@ -443,6 +446,8 @@ window.__ModuleLoader__.load({
         'empty.global': '还没有全局笔记。',
         'by.agent': 'Agent 修改',
         'by.user': '你修改',
+        'by.unknown': '插件外修改',
+        'by.named': '{name} 修改',
         'edit': '编辑',
         'delete': '删除',
         'delete.confirm': '删除 {id}？它会移到回收文件夹。',
@@ -475,6 +480,7 @@ window.__ModuleLoader__.load({
         'activity.filtered': '所有类型都被隐藏了，点上面的数字可以重新显示。',
         'actor.agent': 'Agent',
         'actor.user': '你',
+        'actor.unknown': '未知来源',
         'op.write': '保存了',
         'op.edit': '编辑了',
         'op.move': '移动了',
@@ -881,7 +887,7 @@ window.__ModuleLoader__.load({
       return tags.map(tag => h('span', { key: tag, className: 'dsm-chip' }, `#${tag}`))
     }
 
-    function NoteCard({ note, open, onToggle, now, t, actions }) {
+    function NoteCard({ note, open, onToggle, now, t, actions, sessionId }) {
       const [confirming, setConfirming] = useState(false)
       const [working, setWorking] = useState(false)
       const [error, setError] = useState(null)
@@ -898,7 +904,16 @@ window.__ModuleLoader__.load({
       // its body, as the prompt index does.
       const gist = note.abstract ?? plain(note.content)
       const tags = note.tags ?? []
-      const by = note.updatedBy === 'user' ? t('by.user') : t('by.agent')
+      // Who last changed it: the agent's own name when the store could give one,
+      // the person, or a file this plugin never wrote.
+      const named = typeof note.updatedByName === 'string' && note.updatedByName !== ''
+      const by = named ? t('by.named', { name: note.updatedByName })
+        : note.updatedBy === 'user' ? t('by.user')
+          : note.updatedBy === 'unknown' ? t('by.unknown')
+            : t('by.agent')
+      // The card names the author only when it is news: a person, a file edited
+      // outside the card, or an agent other than this conversation's own.
+      const showBy = named ? note.session !== sessionId : note.updatedBy !== 'agent'
       return h('li', { className: 'dsm-card', 'data-note-id': note.id, 'data-scope': note.scope, 'data-tone': SCOPE_TONE[note.scope], 'data-open': open ? 'true' : undefined, 'data-by': note.updatedBy },
           h('button', { type: 'button', className: 'dsm-card-main', 'aria-expanded': open ? 'true' : 'false', onClick: onToggle },
           h('span', { className: 'dsm-card-heading' },
@@ -908,9 +923,9 @@ window.__ModuleLoader__.load({
           h('span', { className: 'dsm-card-top' },
             h('span', { className: 'dsm-id' }, note.id),
             h('span', { className: 'dsm-when', title: fullDate(note.updated) }, relativeTime(note.updated, now, t))),
-          open || tags.length === 0 && note.updatedBy !== 'user' ? null : h('span', { className: 'dsm-card-foot' },
+          open || tags.length === 0 && !showBy ? null : h('span', { className: 'dsm-card-foot' },
             h(Tags, { tags }),
-            note.updatedBy === 'user' ? h('span', { className: 'dsm-by' }, by) : null)),
+            showBy ? h('span', { className: 'dsm-by' }, by) : null)),
         open ? h('div', { className: 'dsm-card-open' },
           // Open, the abstract becomes the deck over the body — but only when the
           // note really has one: for an older note the gist is its body, and the
@@ -959,7 +974,7 @@ window.__ModuleLoader__.load({
         children)
     }
 
-    function NotesView({ data, query, setQuery, openId, setOpenId, editor, setEditor, now, t, actions, onReveal }) {
+    function NotesView({ data, query, setQuery, openId, setOpenId, editor, setEditor, now, t, actions, onReveal, sessionId }) {
       const notesOf = scope => data[scope] ?? []
       const filtered = useMemo(() => Object.fromEntries(SCOPES.map(scope => [scope, (data[scope] ?? []).filter(note => matches(note, query))])), [data, query])
       const total = SCOPES.reduce((sum, scope) => sum + (data[scope] ?? []).length, 0)
@@ -971,7 +986,7 @@ window.__ModuleLoader__.load({
         if (filtered[scope].length === 0) return null
         return h('ul', { className: 'dsm-list' }, filtered[scope].map(note => editor?.id === note.id
           ? h('li', { key: note.id, className: 'dsm-editor-slot' }, h(Editor, { initial: note, t, limits: data.limits, onSave: actions.save, onCancel: () => setEditor(null) }))
-          : h(NoteCard, { key: note.id, note, now, t, actions, open: openId === note.id, onToggle: () => setOpenId(openId === note.id ? null : note.id) })))
+          : h(NoteCard, { key: note.id, note, now, t, actions, sessionId, open: openId === note.id, onToggle: () => setOpenId(openId === note.id ? null : note.id) })))
       }
       const nothing = query.trim() !== '' && SCOPES.every(scope => filtered[scope].length === 0)
       return h(React.Fragment, null, h('div', { className: 'dsm-scroll' }, h('div', { className: 'dsm-notes' },
@@ -1025,6 +1040,17 @@ window.__ModuleLoader__.load({
           onPick(id)
         },
       }, badge, ...words)
+    }
+
+    /**
+     * Who a row names: the session that wrote it, under the name it went by when
+     * the log recorded one, and the plain role when it did not — a person at the
+     * card, an agent that had no name yet, or a change nothing could attribute.
+     */
+    function entryAuthor(entry, t) {
+      if (entry.actor === 'user') return t('actor.user')
+      if (typeof entry.author === 'string' && entry.author !== '') return entry.author
+      return entry.actor === 'unknown' ? t('actor.unknown') : t('actor.agent')
     }
 
     /**
@@ -1112,7 +1138,7 @@ window.__ModuleLoader__.load({
                     h('div', { className: 'dsm-tl-main' },
                       h('div', { className: 'dsm-tl-text' },
                         h('time', { className: 'dsm-tl-time', dateTime: entry.at, title: fullDate(entry.at) }, rowTime(entry.at, now, t)),
-                        h('span', { className: 'dsm-tl-name' }, t(`actor.${entry.actor === 'user' ? 'user' : 'agent'}`)),
+                        h('span', { className: 'dsm-tl-name' }, entryAuthor(entry, t)),
                         ' ',
                         t(`op.${entry.op !== 'list' ? entry.op : entry.query ? 'search' : 'list'}`),
                         ...objects.flatMap((node, at) => [' ', h(React.Fragment, { key: `o${at}` }, node)])),
@@ -1260,7 +1286,7 @@ window.__ModuleLoader__.load({
             data === null
               ? (memory.error === null ? h('div', { className: 'dsm-skeleton', role: 'status' }, [0, 1, 2].map(index => h('span', { key: index }))) : null)
               : view === 'notes'
-                ? h(NotesView, { data, query, setQuery, openId, setOpenId, editor, setEditor, now, t, actions, onReveal: reveal })
+                ? h(NotesView, { data, query, setQuery, openId, setOpenId, editor, setEditor, now, t, actions, onReveal: reveal, sessionId })
                 : h(ActivityView, { data, now, t, onPick: pick })))
       }
     }
@@ -1384,6 +1410,9 @@ window.__ModuleLoader__.load({
 .dsm-tl-note[data-dead="true"] .dsm-tl-title{font-weight:400;text-decoration:line-through;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent)}
 .dsm-tl-more{font:var(--dsm-font-meta);line-height:20px;color:var(--dsm-ink-3)}
 .dsm-timeline>li[data-actor="user"] .dsm-tl-name{color:var(--dsm-ink)}
+/* A name is a session title now, so it can be long: wrap it instead of pushing
+   the sentence after it off the row. */
+.dsm-tl-name{overflow-wrap:anywhere}
 .dsm-root .dsm-tile:not([data-off="true"]){background:var(--dsm-surface);border-color:var(--dsm-l2)}
 @media (hover:hover){.dsm-root .dsm-tile:not([data-off="true"]):hover{background:color-mix(in srgb,var(--dsm-tone) 7%,var(--dsm-base))}}
 

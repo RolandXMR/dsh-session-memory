@@ -111,7 +111,49 @@ export function apply(ctx, rawConfig) {
     const { owner, session } = owners.ofAgent(agent)
     return { session: owner, agentSession: session, workspace: workspacePathOf(ctx, owner, agent) }
   }
-  for (const definition of createTools({ store, originOf: exec => originOf(exec?.agent), config })) {
+
+  /**
+   * The name a writing agent goes by, so memory says which agent changed a
+   * note and not just "an agent": a conversation's title, or a subagent's path
+   * name inside its creator's tree. Both services are optional — a profile
+   * without them still writes memory, and the change is recorded under the
+   * plain role.
+   */
+  let titles
+  let subagents
+  const nameOf = agent => {
+    const { owner, session } = owners.ofAgent(agent)
+    if (session !== undefined && session !== owner) {
+      // A subagent has no title of its own; its name is what the tree calls it.
+      try {
+        const names = subagents?.namesOf?.(agent)
+        if (typeof names?.self === 'string' && names.self !== '') return names.self
+      } catch { /* a member that is no longer live has no name */ }
+      return undefined
+    }
+    try {
+      const snapshot = titles?.get?.(agent?.session)
+      if (typeof snapshot?.title === 'string' && snapshot.title.trim() !== '') return snapshot.title.trim()
+    } catch { /* no title yet, or no session to read one from */ }
+    return undefined
+  }
+
+  /** Who is writing: the agent's own session, and its name. */
+  const identityOf = exec => {
+    const origin = originOf(exec?.agent)
+    return { session: origin.agentSession ?? origin.session, name: nameOf(exec?.agent) }
+  }
+
+  ctx.inject(['sessionTitle'], scoped => {
+    titles = scoped.sessionTitle
+    scoped.effect(() => () => { titles = undefined })
+  })
+  ctx.inject(['subagents'], scoped => {
+    subagents = scoped.subagents
+    scoped.effect(() => () => { subagents = undefined })
+  })
+
+  for (const definition of createTools({ store, originOf: exec => originOf(exec?.agent), identityOf, config })) {
     ctx.effect(() => ctx.tools.register(definition), `session-memory: ${definition.name}`)
   }
 

@@ -45,7 +45,7 @@ A tab in Better Sidebar's side card (or DSH's own right sidebar):
 
 - **Notes** — one section per scope: this session's notes, this workspace's notes, and the global notes, as cards with the scope's colour. A card is the note in the order the index reads it: a small line with the id and the age, the title as a headline, then the abstract behind a rule in the scope's colour, then the tags. Open one to read the body in full — the abstract stays above it as the deck — edit it, move it to another scope with the segment under the card, or delete it. **+** adds a note by hand, in whichever scope you pick — the editor asks for a title, an abstract, and a body.
 - **Folders** — pinned under the Notes list: the four folders memory lives in — this session, this workspace, global, and the trash — each with its path, a copy button, and a button that shows the folder. The heading folds the rows away, and the choice is remembered.
-- **Activity** — everything that happened to memory in this conversation, newest first and grouped by day: who (agent or you) saved, edited, moved, deleted, or read which note, and when. A row of tinted tiles counts each kind, and a click hides or shows it (remembered; reads start hidden). The strip at the bottom counts the rows and says how many the tiles hide.
+- **Activity** — everything that happened to memory in this conversation, newest first and grouped by day: who saved, edited, moved, deleted, or read which note, and when. Who is the session that made the change, under the name it goes by — the conversation's title, or a subagent's name — so a row says `Refine Plugin saved s4` and not `Agent saved s4`. A change made in the card is **you**; one the plugin never saw, a file edited by hand, is **unknown**. A row of tinted tiles counts each kind, and a click hides or shows it (remembered; reads start hidden). The strip at the bottom counts the rows and says how many the tiles hide.
 
 The header carries the **Notes** / **Activity** tabs, the number of session, workspace, and global notes, **New note**, and Refresh. The card shares its look with the Sessions card of [dsh-session-handoff](https://github.com/RolandXMR/dsh-session-handoff): the same header, tiles, timeline, chips, and bottom strip, from one block of styles and parts that both plugins carry (marked `side-card kit` in `client.js`).
 
@@ -62,11 +62,18 @@ tags: ["preference"]
 created: "2026-12-10T06:20:00.000Z"
 updated: "2026-12-10T06:20:00.000Z"
 createdBy: "agent"
+createdByName: "Refine Plugin"
 updatedBy: "agent"
+updatedByName: "Refine Plugin"
+sum: "6a1f0c3d9b7e2450"
 ---
 
 The user wants replies in Chinese, with code and identifiers left in English.
 ```
+
+`createdBy` and `updatedBy` say what kind of writer a note had — `agent`, `user` (the card), or `unknown` — and the `…ByName` fields say which agent, by the name its session went by when it wrote: a conversation's title, or a subagent's name. A note with no author fields was not written here, so it reads as `unknown` rather than claiming to be the person.
+
+`sum` is a short digest of the note's title, abstract, tags, and body. The plugin rewrites it on every save, so a file whose text no longer hashes to it was edited outside the card: the text stands, but who changed it is not knowable, so the note reads as `unknown` and takes the file's own timestamp. Saving it again from the card or a tool writes a fresh digest and a new author.
 
 Edit or add files with any editor; the card and the agent's index pick the change up. Writes are atomic, and ids are never reused.
 
@@ -83,6 +90,7 @@ Edit or add files with any editor; the card and the agent's index pick the chang
 - **Subagents share their conversation's memory.** A subagent (and a `subagent_fork` child) reads and writes the session memory of the conversation that started it. An ordinary fork starts with its own empty session memory, and every session in a workspace shares that workspace's notes.
 - **The workspace is a folder, not a project file.** DSH's registry maps a session to the folder it was opened in; the notes are named after that path, so a person finds `workspaces/Users-me-proj/` without a lookup table.
 - **Deleted, not destroyed.** `delete_memory` moves files to `~/.dsh-session-memory/.trash/`.
+- **Every change names its author.** A tool call is recorded with the writing session and the name it goes by — read from DSH's session titles, or from the subagent tree for a child — in the activity log and in the note's front matter. The card's own edits are the person; a file changed outside the plugin is `unknown`, found by comparing the note's own digest with its text. A name is taken at write time, like a git author, so renaming a conversation later does not rewrite history.
 
 ## Develop
 
