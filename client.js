@@ -887,6 +887,21 @@ window.__ModuleLoader__.load({
       return tags.map(tag => h('span', { key: tag, className: 'dsm-chip' }, `#${tag}`))
     }
 
+    /**
+     * Whether a card names the note's last editor. A person, a file changed
+     * outside the plugin, or an agent other than this conversation's own is
+     * news. Only a session note records its last writer's session; a workspace
+     * or global note keeps the session that created it, so a named agent on a
+     * shared note is always shown — another conversation in scope may have
+     * written it.
+     */
+    function showsAuthor(note, sessionId) {
+      if (typeof note.updatedByName === 'string' && note.updatedByName !== '') {
+        return note.scope !== 'session' || note.session !== sessionId
+      }
+      return note.updatedBy !== 'agent'
+    }
+
     function NoteCard({ note, open, onToggle, now, t, actions, sessionId }) {
       const [confirming, setConfirming] = useState(false)
       const [working, setWorking] = useState(false)
@@ -912,8 +927,9 @@ window.__ModuleLoader__.load({
           : note.updatedBy === 'unknown' ? t('by.unknown')
             : t('by.agent')
       // The card names the author only when it is news: a person, a file edited
-      // outside the card, or an agent other than this conversation's own.
-      const showBy = named ? note.session !== sessionId : note.updatedBy !== 'agent'
+      // outside the card, or an agent other than this conversation's own — and
+      // any named agent on a shared note, whose writer session is not recorded.
+      const showBy = showsAuthor(note, sessionId)
       return h('li', { className: 'dsm-card', 'data-note-id': note.id, 'data-scope': note.scope, 'data-tone': SCOPE_TONE[note.scope], 'data-open': open ? 'true' : undefined, 'data-by': note.updatedBy },
           h('button', { type: 'button', className: 'dsm-card-main', 'aria-expanded': open ? 'true' : 'false', onClick: onToggle },
           h('span', { className: 'dsm-card-heading' },

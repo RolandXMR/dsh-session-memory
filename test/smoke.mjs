@@ -13,7 +13,7 @@ const { parseNote, formatNote, cleanTags } = await import('../lib/note.js')
 const { renderIndex, indexLine, openingSentence } = await import('../lib/context.js')
 const { similarNotes, searchNotes } = await import('../lib/similar.js')
 const { createTools, idList, noteText, authorName } = await import('../lib/tools.js')
-const { workspaceSlug } = await import('../lib/workspace.js')
+const { workspaceSlug, workspacePathOf } = await import('../lib/workspace.js')
 const { panelRoutes } = await import('../lib/panel.js')
 const plugin = await import('../index.js')
 
@@ -24,6 +24,13 @@ assert.equal(config.maxGlobalNotes, 40)
 assert.equal(plugin.readConfig({ maxSessionNotes: -1, home: 3 }).maxSessionNotes, 20, 'a negative limit is ignored, not clamped to nothing')
 assert.equal(plugin.readConfig({}).maxWorkspaceNotes, 30, 'a scope refuses a new note at its own default')
 assert.equal(resolveHome('~/.x'), home, 'the env variable wins')
+{
+  const savedEnv = process.env.DSH_SESSION_MEMORY_HOME
+  delete process.env.DSH_SESSION_MEMORY_HOME
+  assert.equal(resolveHome(''), resolveHome('~/.dsh-session-memory'), 'a blank home falls back to the default, not the working directory')
+  assert.equal(resolveHome('   '), resolveHome('~/.dsh-session-memory'), 'and so does one with only spaces')
+  if (savedEnv !== undefined) process.env.DSH_SESSION_MEMORY_HOME = savedEnv
+}
 
 const store = new MemoryStore(home, config)
 const A = 'session-aaaa-1111'
@@ -163,6 +170,11 @@ assert.match(packed, /- s1 Session fact 0/, 'this conversation keeps the first l
 // ---- the tools, through a fake exec
 const tools = Object.fromEntries(createTools({ store, config, originOf: exec => ({ session: exec.owner, agentSession: exec.owner, workspace: exec.workspace }) }).map(tool => [tool.name, tool]))
 const run = (name, args, owner = B, workspace = W) => tools[name].execute(args, { owner, workspace })
+assert.match(tools.read_memory.description, /at most 4000 characters of body per call/, 'the default read limit is in the tool description')
+const unlimitedRead = createTools({ store, config: { ...config, readChars: 0 }, originOf: exec => ({ session: exec.owner }) }).find(tool => tool.name === 'read_memory')
+assert.match(unlimitedRead.description, /the whole body, however long/, 'readChars 0 says the whole body, not "at most 0 characters"')
+assert.doesNotMatch(unlimitedRead.description, /at most 0 characters/)
+assert.doesNotMatch(unlimitedRead.parameters.properties.offset.description, /longer than 0 characters/)
 assert.match((await run('write_memory', { scope: 'session', title: 'No abstract', content: 'x' })).text, /^Not done: abstract is required/, 'write_memory asks for the three parts')
 assert.match((await run('write_memory', { scope: 'session', title: 'Long abstract', abstract: 'x'.repeat(201), content: 'x' })).text, /^Not done: abstract has 201 characters/, 'and measures the abstract before saving')
 const written = await run('write_memory', { scope: 'session', title: 'Deploy target', abstract: 'Staging deploys go to eu-west-1; production is us-east-1.', content: 'Staging is eu-west-1.', tags: 'ops, aws' })
@@ -257,6 +269,13 @@ assert.equal(entryAuthor({ actor: 'agent' }, word), 'actor.agent', 'a row with n
 assert.equal(entryAuthor({ actor: 'user' }, word), 'actor.user', 'the card says a person did it')
 assert.equal(entryAuthor({ actor: 'unknown' }, word), 'actor.unknown', 'and says so when nothing could tell')
 assert.ok(clientSource.includes("'actor.unknown': '未知来源'") && clientSource.includes("'by.named': '{name} 修改'"), 'both languages carry the new words')
+const showsAuthorText = clientSource.slice(clientSource.indexOf('function showsAuthor('), clientSource.indexOf('function NoteCard('))
+const showsAuthor = new Function('note', 'sessionId', `${showsAuthorText}\nreturn showsAuthor(note, sessionId)`)
+assert.equal(showsAuthor({ scope: 'session', session: A, updatedBy: 'agent', updatedByName: 'Mine' }, A), false, 'this conversation\'s own edit to its session note is not news')
+assert.equal(showsAuthor({ scope: 'session', session: A, updatedBy: 'agent', updatedByName: 'Other' }, B), true, 'an agent from another conversation is named')
+assert.equal(showsAuthor({ scope: 'workspace', session: A, updatedBy: 'agent', updatedByName: 'Another' }, A), true, 'a named editor of a shared note is always named, since the session field holds its creator')
+assert.equal(showsAuthor({ scope: 'global', session: A, updatedBy: 'user' }, A), true, 'a person\'s edit is named')
+assert.equal(showsAuthor({ scope: 'session', session: A, updatedBy: 'agent' }, A), false, 'an unnamed agent stays quiet')
 
 // ---- a long body is read in parts
 const body = 'abcdefghij'.repeat(1000)
@@ -333,6 +352,12 @@ assert.equal(workspaceSlug('/Users/tester/proj'), workspaceSlug('/Users/tester/p
 assert.equal(workspaceSlug(''), '')
 assert.equal(workspaceSlug('/a b/c'), 'a_b-c', 'characters a path may hold but a folder name should not become underscores')
 assert.ok(workspaceSlug(`/${'deep/'.repeat(40)}name`).length <= 100, 'a very long path keeps a short folder name')
+const noRegistry = {
+  get: name => name === 'workspaceRegistry' ? { list: () => [] } : name === 'sessions' ? { get: id => id === 'live-1' ? { header: { cwd: W } } : undefined } : undefined,
+}
+assert.equal(workspacePathOf(noRegistry, 'live-1'), W, 'an unlisted live session falls back to its header cwd even when only its id is known')
+assert.equal(workspacePathOf(noRegistry, 'gone-1'), undefined, 'an unknown unlisted session has no folder')
+assert.equal(workspacePathOf({ get: () => undefined }, 'live-1'), undefined, 'a host without those services has no folder either')
 await assert.rejects(store.create('workspace', { session: A }, { title: 'Orphan', content: 'c' }, agentMeta), /needs a workspace/)
 await store.create('workspace', atB, { title: 'Tests run with node test/smoke.mjs', content: 'No test runner beyond the file.' }, { actor: 'agent', session: B })
 const third = await store.create('workspace', atA, { title: 'Third workspace note', content: 'c3' }, agentMeta)
@@ -353,6 +378,14 @@ assert.deepEqual(owners.ofAgent({ session: { id: 'root-1', header: {} } }), { ow
 assert.equal(owners.ofAgent({ session: { id: 'child-1', header: { origin: 'subagent', parentSession: 'root-1' } } }).owner, 'root-1')
 assert.equal(owners.ofAgent({ session: { id: 'grand-1', header: { origin: 'subagent', parentSession: 'child-1' } } }).owner, 'root-1')
 assert.equal(owners.ofAgent({ session: { id: 'fork-1', header: { parentSession: 'root-1' } } }).owner, 'fork-1', 'an ordinary fork owns its own memory')
+
+// ---- a store call may leave meta out; it still records the plain role
+const N = 'session-nometa-9999'
+const atN = { session: N, workspace: W2 }
+const unnamed = await store.create('session', atN, { title: 'No meta', abstract: 'A call without meta still saves.', content: 'body' })
+assert.equal(unnamed.note.createdBy, 'agent')
+assert.equal((await store.update(unnamed.note.id, atN, { content: 'changed' })).note.updatedBy, 'agent')
+assert.match((await store.move(unnamed.note.id, atN, 'global')).note.id, /^g\d+$/, 'create, update, and move do not require meta')
 
 rmSync(home, { recursive: true, force: true })
 console.log('smoke: ok')
