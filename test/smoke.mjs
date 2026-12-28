@@ -13,7 +13,7 @@ const { parseNote, formatNote, cleanTags } = await import('../lib/note.js')
 const { renderIndex, indexLine, openingSentence } = await import('../lib/context.js')
 const { similarNotes, searchNotes } = await import('../lib/similar.js')
 const { createTools, idList, noteText, authorName } = await import('../lib/tools.js')
-const { workspaceSlug, workspacePathOf } = await import('../lib/workspace.js')
+const { workspaceSlug, workspacePathOf, workspaceDirectoryOf } = await import('../lib/workspace.js')
 const { panelRoutes } = await import('../lib/panel.js')
 const plugin = await import('../index.js')
 
@@ -358,6 +358,38 @@ const noRegistry = {
 assert.equal(workspacePathOf(noRegistry, 'live-1'), W, 'an unlisted live session falls back to its header cwd even when only its id is known')
 assert.equal(workspacePathOf(noRegistry, 'gone-1'), undefined, 'an unknown unlisted session has no folder')
 assert.equal(workspacePathOf({ get: () => undefined }, 'live-1'), undefined, 'a host without those services has no folder either')
+
+// ---- DSH 0.4: a workspace owns an environment instead of a path on the record
+const envRegistry = {
+  list: () => [
+    { id: 'ws-a', defaultEnvironmentId: 'env-a', sessionIds: ['live-2'] },
+    { id: 'ws-b', defaultEnvironmentId: 'env-b', sessionIds: ['live-3'] },
+  ],
+  environments: {
+    mainDirectory: id => {
+      if (id === 'env-a') return '/Users/tester/a'
+      if (id === 'env-b') return W
+      throw new Error(`no environment has the id '${id}'`)
+    },
+  },
+}
+const registryCtx = registry => ({
+  get: name => name === 'workspaceRegistry' ? registry : name === 'sessions'
+    ? { get: id => id === 'live-1' ? { header: { cwd: W } } : id === 'live-3' ? { header: { cwd: W2 } } : undefined }
+    : undefined,
+})
+assert.equal(workspacePathOf(registryCtx(envRegistry), 'live-2'), '/Users/tester/a', 'a DSH 0.4 workspace is found through its default environment')
+assert.equal(workspacePathOf(registryCtx(envRegistry), 'live-3'), W, 'the environment lookup picks the workspace that accounts the session, not the first one')
+assert.equal(workspacePathOf(registryCtx({ ...envRegistry, list: () => [{ path: W, sessionIds: ['live-3'] }] }), 'live-3'), W, 'the 0.3 shape (workspace.path) still answers, ahead of the header cwd')
+assert.equal(workspaceDirectoryOf({ environments: { mainDirectory: () => W } }, { defaultEnvironmentId: 'env-b' }), W)
+assert.equal(workspaceDirectoryOf({ environments: { mainDirectory: () => undefined } }, { defaultEnvironmentId: 'env-empty', path: W }), W, 'an empty environment answer falls back to the recorded path')
+const goneEnvironment = {
+  list: () => [{ defaultEnvironmentId: 'env-gone', sessionIds: ['live-3'] }],
+  environments: { mainDirectory: () => { throw new Error('ENVIRONMENT_UNKNOWN') } },
+}
+assert.equal(workspacePathOf(registryCtx(goneEnvironment), 'live-3'), W2, 'a workspace whose environment is gone falls back to the live session header')
+assert.equal(workspacePathOf(registryCtx({ list: () => [{ sessionIds: ['live-3'] }] }), 'live-3'), W2, 'a workspace record with neither field falls back to the header')
+assert.equal(workspacePathOf(registryCtx({ list: () => [{ defaultEnvironmentId: 'env-b', sessionIds: ['live-9'] }], environments: envRegistry.environments }), 'live-9'), W, 'a listed session uses the registry environment even when no header exists')
 await assert.rejects(store.create('workspace', { session: A }, { title: 'Orphan', content: 'c' }, agentMeta), /needs a workspace/)
 await store.create('workspace', atB, { title: 'Tests run with node test/smoke.mjs', content: 'No test runner beyond the file.' }, { actor: 'agent', session: B })
 const third = await store.create('workspace', atA, { title: 'Third workspace note', content: 'c3' }, agentMeta)

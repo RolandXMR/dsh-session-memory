@@ -10,7 +10,7 @@ dsh plugin add github:RolandXMR/dsh-session-memory
 
 or, from a checkout, link it into a profile: `"dsh-session-memory": "link:/path/to/dsh-session-memory"` and add it to `dsh.profile.bundles`. Better Sidebar is optional; without it the Memory tab lives in DSH's own right sidebar.
 
-Requires DSH `>=0.2.2-rc.5 <0.3.0` and Node 22+. No runtime dependencies.
+Requires DSH `>=0.3.0-rc.5 <0.5.0` and Node 22+. No runtime dependencies.
 
 | Scope | Id | Who sees it | Stored in |
 |---|---|---|---|
@@ -18,7 +18,7 @@ Requires DSH `>=0.2.2-rc.5 <0.3.0` and Node 22+. No runtime dependencies.
 | Workspace | `w7` | every session opened in the same folder | `~/.dsh-session-memory/workspaces/<workspace-path>/` |
 | Global | `g12` | every session | `~/.dsh-session-memory/global/` |
 
-A workspace is the folder a session runs in, as DSH's workspace registry knows it (`/Users/me/proj` → `workspaces/Users-me-proj`). Use it for what is true of that project — its build command, its layout, its conventions — and not for one task's details (session) or the person's own preferences (global).
+A workspace is the folder a session runs in, as DSH's workspace registry knows it (`/Users/me/proj` → `workspaces/Users-me-proj`): on DSH 0.4, the main directory of the workspace's default environment; before, its recorded path. Use it for what is true of that project — its build command, its layout, its conventions — and not for one task's details (session) or the person's own preferences (global).
 
 ## Tools
 
